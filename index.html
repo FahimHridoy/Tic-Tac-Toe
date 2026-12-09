@@ -670,30 +670,32 @@
         </div>
       </div>
 
-      <h2 class="font-display text-lg sm:text-xl font-black neon-text-cyan tracking-wider uppercase">
+      <h2 id="waiting-headline" class="font-display text-lg sm:text-xl font-black neon-text-cyan tracking-wider uppercase">
         WAITING FOR FRIEND...
       </h2>
 
-      <!-- Clickable Room Code Box with Instant Copy Feedback -->
-      <button type="button" onclick="OnlineManager.copyRoomCode()" title="Click to copy Room Code"
-        class="w-full group bg-slate-950/75 hover:bg-slate-900/90 border border-white/20 hover:border-cyan-400/60 rounded-2xl py-2.5 px-4 flex items-center justify-between transition">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">ROOM CODE</span>
-        <span id="waiting-room-code" class="font-display text-2xl font-black tracking-[0.22em] text-white">-----</span>
-        <span id="copy-code-badge" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/10 text-cyan-300 transition">
-          COPY
-        </span>
-      </button>
+      <div id="waiting-host-controls" class="space-y-3">
+        <!-- Clickable Room Code Box with Instant Copy Feedback -->
+        <button type="button" onclick="OnlineManager.copyRoomCode()" title="Click to copy Room Code"
+          class="w-full group bg-slate-950/75 hover:bg-slate-900/90 border border-white/20 hover:border-cyan-400/60 rounded-2xl py-2.5 px-4 flex items-center justify-between transition">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">ROOM CODE</span>
+          <span id="waiting-room-code" class="font-display text-2xl font-black tracking-[0.22em] text-white">-----</span>
+          <span id="copy-code-badge" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/10 text-cyan-300 transition">
+            COPY
+          </span>
+        </button>
 
-      <!-- Invite Link Copy & Share Buttons -->
-      <div class="flex gap-2">
-        <button id="btn-copy-link" onclick="OnlineManager.copyInviteLink()"
-          class="btn-neon flex-1 py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(0,243,255,0.45)] transition-all">
-          📋 COPY INVITE LINK
-        </button>
-        <button onclick="OnlineManager.shareInviteLink()" title="Share Link"
-          class="btn-neon px-3.5 py-3 rounded-xl glass-panel border border-white/25 text-xs font-bold text-white">
-          📤
-        </button>
+        <!-- Invite Link Copy & Share Buttons -->
+        <div class="flex gap-2">
+          <button id="btn-copy-link" onclick="OnlineManager.copyInviteLink()"
+            class="btn-neon flex-1 py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(0,243,255,0.45)] transition-all">
+            📋 COPY INVITE LINK
+          </button>
+          <button onclick="OnlineManager.shareInviteLink()" title="Share Link"
+            class="btn-neon px-3.5 py-3 rounded-xl glass-panel border border-white/25 text-xs font-bold text-white">
+            📤
+          </button>
+        </div>
       </div>
 
       <button onclick="OnlineManager.cancelWaiting()"
@@ -827,7 +829,7 @@
       function startLobbyMusic() {
         if (!bgmEnabled || !inLobby || seqTimer) return;
         ensureContext();
-        if (ctx.state === 'suspended') return;
+        if (!ctx || ctx.state === 'suspended') return;
 
         const playStep = () => {
           if (!bgmEnabled || !inLobby) {
@@ -1039,14 +1041,20 @@
         });
       }
 
-      // Unlock AudioContext on first user interaction in lobby
-      ['pointerdown', 'keydown'].forEach((evt) => {
-        window.addEventListener(evt, () => {
+      // Attempt immediate start + unlock AudioContext on first user interaction
+      window.addEventListener('DOMContentLoaded', () => {
+        startLobbyMusic();
+        const unlockEvents = ['pointerdown', 'pointermove', 'touchstart', 'keydown'];
+        const handleUnlock = () => {
           ensureContext();
           if (inLobby && bgmEnabled && !seqTimer) {
             startLobbyMusic();
           }
-        }, { once: true });
+          if (ctx && ctx.state === 'running') {
+            unlockEvents.forEach((evt) => window.removeEventListener(evt, handleUnlock));
+          }
+        };
+        unlockEvents.forEach((evt) => window.addEventListener(evt, handleUnlock, { passive: true }));
       });
 
       return { setScene, toggleMusic, playMove, playTick, playChatPing, playVictory, playDefeat, playDraw };
@@ -1360,11 +1368,20 @@
 
     /**
      * ========================================================================
-     * MODULE 5: SERVERLESS ONLINE MULTIPLAYER (PEERJS + EXPLICIT COPY FEEDBACK)
+     * MODULE 5: SERVERLESS ONLINE MULTIPLAYER (PEERJS + STUN + 2-WAY HANDSHAKE)
      * ========================================================================
      */
     const OnlineManager = (() => {
       const PEER_PREFIX = 'ttt-neon-3d-';
+      const ICE_SERVERS = {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]
+      };
+
       let peer = null;
       let conn = null;
       let mySymbol = null;
@@ -1373,6 +1390,8 @@
       let opponentName = 'Friend';
       let copyBtnTimer = null;
       let copyCodeTimer = null;
+      let handshakeInterval = null;
+      let connectRetryTimer = null;
 
       function generateShortCode() {
         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1387,7 +1406,11 @@
         return url.toString();
       }
 
-      function openWaitingModal() {
+      function openWaitingModal(isHostMode) {
+        document.getElementById('waiting-headline').textContent = isHostMode
+          ? 'WAITING FOR FRIEND...'
+          : 'CONNECTING TO FRIEND...';
+        document.getElementById('waiting-host-controls').style.display = isHostMode ? 'block' : 'none';
         document.getElementById('waiting-room-code').textContent = roomCode;
         resetCopyButtons();
         const modal = document.getElementById('waiting-modal');
@@ -1415,8 +1438,8 @@
         mySymbol = 'X';
         const peerId = `${PEER_PREFIX}${roomCode}`;
 
-        openWaitingModal();
-        peer = new Peer(peerId);
+        openWaitingModal(true);
+        peer = new Peer(peerId, { config: ICE_SERVERS });
 
         peer.on('connection', (connection) => {
           if (conn && conn.open) {
@@ -1424,7 +1447,7 @@
             return;
           }
           conn = connection;
-          setupConnectionHandlers();
+          setupConnectionHandlers(true);
         });
 
         peer.on('error', (err) => {
@@ -1451,16 +1474,27 @@
         mySymbol = 'O';
         const targetPeerId = `${PEER_PREFIX}${roomCode}`;
 
-        UI.toast(`⏳ Connecting to ${roomCode}...`);
-        peer = new Peer();
+        openWaitingModal(false);
+        peer = new Peer({ config: ICE_SERVERS });
+
+        const attemptConnect = () => {
+          if (!peer || peer.destroyed || (conn && conn.open)) return;
+          conn = peer.connect(targetPeerId, { reliable: true });
+          setupConnectionHandlers(false);
+        };
 
         peer.on('open', () => {
-          conn = peer.connect(targetPeerId, { reliable: true });
-          setupConnectionHandlers();
+          attemptConnect();
         });
 
         peer.on('error', (err) => {
-          UI.toast(err.type === 'peer-unavailable' ? '❌ Room code not found or expired' : '❌ Connection failed');
+          if (err.type === 'peer-unavailable') {
+            document.getElementById('waiting-headline').textContent = 'RETRYING CONNECTION...';
+            connectRetryTimer = setTimeout(attemptConnect, 2500);
+          } else {
+            closeWaitingModal();
+            UI.toast('❌ Connection failed: ' + err.type);
+          }
         });
       }
 
@@ -1468,10 +1502,16 @@
         joinRoom(document.getElementById('input-room-code').value);
       }
 
-      function setupConnectionHandlers() {
-        conn.on('open', () => {
-          conn.send({ type: 'HANDSHAKE', name: myName });
+      function setupConnectionHandlers(isHostRole) {
+        let matchLaunched = false;
 
+        const enterLiveMatch = () => {
+          if (matchLaunched) return;
+          matchLaunched = true;
+          if (handshakeInterval) {
+            clearInterval(handshakeInterval);
+            handshakeInterval = null;
+          }
           closeWaitingModal();
           UI.showGameScreen();
           ChatManager.clearHistory();
@@ -1480,13 +1520,36 @@
           SoundEngine.playVictory();
           UI.toast('🎉 Friend Connected!');
           Game.startOnlineMatch(mySymbol, myName, opponentName);
+        };
+
+        conn.on('open', () => {
+          // Two-way handshake pulse until both peers acknowledge
+          const sendHandshake = () => {
+            if (conn && conn.open) {
+              conn.send({
+                type: isHostRole ? 'START_MATCH' : 'HELLO_GUEST',
+                name: myName
+              });
+            }
+          };
+          sendHandshake();
+          handshakeInterval = setInterval(sendHandshake, 450);
         });
 
         conn.on('data', (payload) => {
           if (!payload || typeof payload !== 'object') return;
 
-          if (payload.type === 'HANDSHAKE') {
+          if (payload.type === 'HELLO_GUEST' && isHostRole) {
             opponentName = payload.name || 'Friend';
+            conn.send({ type: 'START_MATCH', name: myName });
+            enterLiveMatch();
+            Game.updateOnlineNames(mySymbol, myName, opponentName);
+          } else if (payload.type === 'START_MATCH') {
+            opponentName = payload.name || 'Friend';
+            if (!isHostRole) {
+              conn.send({ type: 'HELLO_GUEST', name: myName });
+            }
+            enterLiveMatch();
             Game.updateOnlineNames(mySymbol, myName, opponentName);
           } else if (payload.type === 'MOVE') {
             Game.applyRemoteMove(payload.index, payload.symbol);
@@ -1589,6 +1652,8 @@
       }
 
       function cleanup() {
+        if (handshakeInterval) { clearInterval(handshakeInterval); handshakeInterval = null; }
+        if (connectRetryTimer) { clearTimeout(connectRetryTimer); connectRetryTimer = null; }
         if (conn) { try { conn.close(); } catch (_) {} conn = null; }
         if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
       }
@@ -1906,7 +1971,11 @@
           return;
         }
 
-        turnText.textContent = `${playerNames[currentPlayer].toUpperCase()}'S TURN`;
+        if (mode === 'online') {
+          turnText.textContent = currentPlayer === OnlineManager.getMySymbol() ? 'YOUR TURN' : `${playerNames[currentPlayer].toUpperCase()}'S TURN`;
+        } else {
+          turnText.textContent = `${playerNames[currentPlayer].toUpperCase()}'S TURN`;
+        }
 
         if (currentPlayer === 'X') {
           turnDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping';
