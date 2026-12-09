@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON 3D // Tic-Tac-Toe — Open Source Edition</title>
+  <meta name="description" content="A futuristic 3D Neon Tic-Tac-Toe web game with Smart AI, Local Pass & Play, Serverless Online Multiplayer with Invite Links, Procedural Ambient Synth Music, and Celebration VFX." />
+
+  <!-- Tailwind CSS via CDN for rapid responsive layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PeerJS via CDN for 100% Serverless WebRTC Online Multiplayer on GitHub Pages -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- Google Fonts: Orbitron (Futuristic Display) & Inter (Clean UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE THEME
+       ========================================================================== */
+    :root {
+      --bg-deep: #060812;
+      --bg-surface: rgba(15, 21, 42, 0.65);
+      --border-glass: rgba(255, 255, 255, 0.12);
+      --neon-cyan: #00f3ff;
+      --neon-cyan-glow: rgba(0, 243, 255, 0.55);
+      --neon-magenta: #ff007f;
+      --neon-magenta-glow: rgba(255, 0, 127, 0.55);
+      --neon-violet: #8b5cf6;
+      --neon-amber: #fbbf24;
+      --text-primary: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Orbitron', sans-serif;
+      letter-spacing: 0.05em;
+    }
+
+    /* ==========================================================================
+       2. ANIMATED CYBERPUNK AMBIENT BACKGROUND & GRID
+       ========================================================================== */
+    .cyber-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, #101935 0%, #060812 70%);
+    }
+
+    .cyber-grid {
+      position: absolute;
+      inset: -50%;
+      background-image:
+        linear-gradient(to right, rgba(0, 243, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 0, 127, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+      transform: perspective(600px) rotateX(60deg) translateY(-100px);
+      animation: gridScroll 20s linear infinite;
+    }
+
+    @keyframes gridScroll {
+      0% { transform: perspective(600px) rotateX(60deg) translateY(0); }
+      100% { transform: perspective(600px) rotateX(60deg) translateY(48px); }
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(90px);
+      opacity: 0.45;
+      animation: floatOrb 14s ease-in-out infinite alternate;
+    }
+
+    .orb-cyan {
+      width: 340px;
+      height: 340px;
+      background: var(--neon-cyan);
+      top: -80px;
+      left: -80px;
+    }
+
+    .orb-magenta {
+      width: 360px;
+      height: 360px;
+      background: var(--neon-magenta);
+      bottom: -100px;
+      right: -80px;
+      animation-delay: -7s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, 30px) scale(1.12); }
+    }
+
+    /* ==========================================================================
+       3. GLASSMORPHISM & NEON GLOW UTILITIES
+       ========================================================================== */
+    .glass-panel {
+      background: var(--bg-surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .neon-text-cyan {
+      color: var(--neon-cyan);
+      text-shadow: 0 0 10px var(--neon-cyan-glow), 0 0 24px var(--neon-cyan-glow);
+    }
+
+    .neon-text-magenta {
+      color: var(--neon-magenta);
+      text-shadow: 0 0 10px var(--neon-magenta-glow), 0 0 24px var(--neon-magenta-glow);
+    }
+
+    .neon-border-cyan {
+      border-color: rgba(0, 243, 255, 0.65) !important;
+      box-shadow: 0 0 20px rgba(0, 243, 255, 0.25), inset 0 0 12px rgba(0, 243, 255, 0.15) !important;
+    }
+
+    .neon-border-magenta {
+      border-color: rgba(255, 0, 127, 0.65) !important;
+      box-shadow: 0 0 20px rgba(255, 0, 127, 0.25), inset 0 0 12px rgba(255, 0, 127, 0.15) !important;
+    }
+
+    /* ==========================================================================
+       4. 3D PERSPECTIVE GAME BOARD & TILES
+       ========================================================================== */
+    .board-stage {
+      perspective: 1100px;
+      width: 100%;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    .board-3d {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding: 16px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(20, 28, 56, 0.82), rgba(9, 13, 28, 0.92));
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 28px 60px rgba(0, 0, 0, 0.75),
+        0 0 35px rgba(0, 243, 255, 0.12),
+        0 0 35px rgba(255, 0, 127, 0.12),
+        inset 0 2px 2px rgba(255, 255, 255, 0.15);
+      transform-style: preserve-3d;
+      transform: rotateX(10deg) rotateY(0deg);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+    }
+
+    .board-3d.victory-pulse-x {
+      animation: boardPulseX 1.2s ease-in-out infinite alternate;
+    }
+
+    .board-3d.victory-pulse-o {
+      animation: boardPulseO 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes boardPulseX {
+      from { box-shadow: 0 28px 60px rgba(0, 0, 0, 0.75), 0 0 25px rgba(0, 243, 255, 0.35); }
+      to   { box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8), 0 0 55px rgba(0, 243, 255, 0.8); }
+    }
+
+    @keyframes boardPulseO {
+      from { box-shadow: 0 28px 60px rgba(0, 0, 0, 0.75), 0 0 25px rgba(255, 0, 127, 0.35); }
+      to   { box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8), 0 0 55px rgba(255, 0, 127, 0.8); }
+    }
+
+    /* Individual 3D Extruded Tile */
+    .tile-3d {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(30, 41, 75, 0.65), rgba(13, 18, 36, 0.85));
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        0 8px 16px rgba(0, 0, 0, 0.5),
+        inset 0 1px 1px rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      transform: translateZ(10px);
+      transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .tile-3d:hover:not(.occupied):not(.board-locked) {
+      transform: translateZ(20px) scale(1.03);
+      background: linear-gradient(145deg, rgba(42, 57, 102, 0.8), rgba(18, 25, 48, 0.92));
+      border-color: rgba(255, 255, 255, 0.32);
+      box-shadow: 0 14px 24px rgba(0, 0, 0, 0.6), 0 0 18px rgba(0, 243, 255, 0.22);
+    }
+
+    .tile-3d:active:not(.occupied):not(.board-locked) {
+      transform: translateZ(6px) scale(0.97);
+    }
+
+    .tile-3d.win-tile-x {
+      background: rgba(0, 243, 255, 0.18);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 28px rgba(0, 243, 255, 0.55), inset 0 0 16px rgba(0, 243, 255, 0.35);
+      transform: translateZ(26px) scale(1.04);
+    }
+
+    .tile-3d.win-tile-o {
+      background: rgba(255, 0, 127, 0.18);
+      border-color: var(--neon-magenta);
+      box-shadow: 0 0 28px rgba(255, 0, 127, 0.55), inset 0 0 16px rgba(255, 0, 127, 0.35);
+      transform: translateZ(26px) scale(1.04);
+    }
+
+    /* 3D Neon SVG Tokens (X and O) */
+    .token-svg {
+      width: 64%;
+      height: 64%;
+      transform: translateZ(14px);
+      animation: tokenPopIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes tokenPopIn {
+      0% {
+        opacity: 0;
+        transform: translateZ(0px) scale(0.25) rotate(-25deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateZ(14px) scale(1) rotate(0deg);
+      }
+    }
+
+    .token-x-stroke {
+      stroke: var(--neon-cyan);
+      stroke-width: 11;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 8px var(--neon-cyan)) drop-shadow(0 0 16px var(--neon-cyan));
+    }
+
+    .token-o-stroke {
+      stroke: var(--neon-magenta);
+      stroke-width: 11;
+      fill: none;
+      filter: drop-shadow(0 0 8px var(--neon-magenta)) drop-shadow(0 0 16px var(--neon-magenta));
+    }
+
+    /* Glowing Laser Strike-Through Line */
+    .strike-laser {
+      position: absolute;
+      height: 6px;
+      border-radius: 999px;
+      transform-origin: left center;
+      pointer-events: none;
+      z-index: 30;
+      transform: translateZ(34px) scaleX(0);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .strike-laser.active {
+      transform: translateZ(34px) scaleX(1);
+    }
+
+    .strike-laser.cyan {
+      background: #ffffff;
+      box-shadow: 0 0 10px #fff, 0 0 22px var(--neon-cyan), 0 0 40px var(--neon-cyan);
+    }
+
+    .strike-laser.magenta {
+      background: #ffffff;
+      box-shadow: 0 0 10px #fff, 0 0 22px var(--neon-magenta), 0 0 40px var(--neon-magenta);
+    }
+
+    /* Fullscreen Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    /* Custom Scrollbar & Subtle Animations */
+    .btn-neon {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-neon:hover {
+      transform: translateY(-1px);
+    }
+    .btn-neon:active {
+      transform: translateY(1px) scale(0.98);
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between min-h-screen relative">
+
+  <!-- Animated Cyberpunk Background -->
+  <div class="cyber-bg">
+    <div class="cyber-grid"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-magenta"></div>
+  </div>
+
+  <!-- Full-Screen Victory Celebration Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- ========================================================================
+       HEADER: BRANDING, AUDIO CONTROLS & GITHUB OPEN-SOURCE BADGE
+       ======================================================================== -->
+  <header class="relative z-20 w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl glass-panel flex items-center justify-center border border-cyan-400/40 shadow-[0_0_15px_rgba(0,243,255,0.25)]">
+        <span class="font-display font-black text-base neon-text-cyan">X</span>
+        <span class="font-display font-black text-base neon-text-magenta -ml-0.5">O</span>
+      </div>
+      <div>
+        <h1 class="font-display font-extrabold text-base sm:text-lg tracking-wider bg-gradient-to-r from-cyan-300 via-white to-pink-400 bg-clip-text text-transparent">
+          NEON 3D TTT
+        </h1>
+        <p class="text-[10px] sm:text-xs text-slate-400 tracking-wide">CYBERPUNK ARENA // 3D</p>
+      </div>
+    </div>
+
+    <!-- Audio & Utility Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- Ambient Music Toggle -->
+      <button id="btn-music" onclick="SoundEngine.toggleMusic()" title="Toggle Soft Ambient Music"
+        class="btn-neon glass-panel px-2.5 py-2 rounded-xl flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-cyan-300 border border-white/10">
+        <span id="icon-music">🎵</span>
+        <span class="hidden sm:inline" id="label-music">Music: Off</span>
+      </button>
+
+      <!-- SFX Toggle -->
+      <button id="btn-sfx" onclick="SoundEngine.toggleSfx()" title="Toggle Sound Effects"
+        class="btn-neon glass-panel px-2.5 py-2 rounded-xl flex items-center gap-1.5 text-xs font-medium text-cyan-300 border border-cyan-400/30">
+        <span id="icon-sfx">🔊</span>
+        <span class="hidden sm:inline" id="label-sfx">SFX: On</span>
+      </button>
+
+      <!-- Reset Scores Button -->
+      <button onclick="Game.resetScores()" title="Reset Match Scoreboard"
+        class="btn-neon glass-panel px-2.5 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-rose-400 border border-white/10">
+        ↺ <span class="hidden sm:inline">Reset</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN GAME ARENA
+       ======================================================================== -->
+  <main class="relative z-20 flex-1 w-full max-w-4xl mx-auto px-4 py-2 flex flex-col items-center justify-center gap-4">
+
+    <!-- 1. PERSISTENT TOP SCOREBOARD & STREAK BAR -->
+    <section class="w-full max-w-md glass-panel rounded-2xl p-3 sm:p-3.5">
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <!-- Player X Score -->
+        <div id="card-score-x" class="rounded-xl p-2 bg-cyan-950/30 border border-cyan-400/30 transition-all duration-300">
+          <div class="flex items-center justify-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-cyan-300 truncate">
+            <span>✕</span>
+            <span id="name-x-display" class="truncate">Player X</span>
+          </div>
+          <div id="score-x" class="font-display text-2xl sm:text-3xl font-black neon-text-cyan mt-0.5">0</div>
+        </div>
+
+        <!-- Draws & Live Streak -->
+        <div class="rounded-xl p-2 bg-slate-900/50 border border-white/10 flex flex-col justify-between">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Draws</div>
+          <div id="score-draw" class="font-display text-xl sm:text-2xl font-bold text-slate-200">0</div>
+          <div id="streak-badge" class="text-[10px] font-semibold text-amber-400 tracking-wide truncate">
+            🔥 Streak: 0
+          </div>
+        </div>
+
+        <!-- Player O Score -->
+        <div id="card-score-o" class="rounded-xl p-2 bg-pink-950/30 border border-pink-500/30 transition-all duration-300">
+          <div class="flex items-center justify-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-pink-400 truncate">
+            <span>◯</span>
+            <span id="name-o-display" class="truncate">Smart AI</span>
+          </div>
+          <div id="score-o" class="font-display text-2xl sm:text-3xl font-black neon-text-magenta mt-0.5">0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. GAME MODE SELECTOR TABS (AI / PASS & PLAY / ONLINE INVITE) -->
+    <section class="w-full max-w-md">
+      <div class="glass-panel p-1 rounded-2xl grid grid-cols-3 gap-1 text-xs font-semibold">
+        <button id="tab-ai" onclick="Game.setMode('ai')"
+          class="py-2 px-2 rounded-xl transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-[0_0_12px_rgba(0,243,255,0.2)]">
+          🤖 Vs AI
+        </button>
+        <button id="tab-local" onclick="Game.setMode('local')"
+          class="py-2 px-2 rounded-xl transition-all text-slate-400 hover:text-white border border-transparent">
+          👥 2P Local
+        </button>
+        <button id="tab-online" onclick="Game.setMode('online')"
+          class="py-2 px-2 rounded-xl transition-all text-slate-400 hover:text-white border border-transparent">
+          🌐 Online Invite
+        </button>
+      </div>
+
+      <!-- Mode-Specific Sub-Bar: AI Difficulty -->
+      <div id="panel-ai" class="mt-2 glass-panel rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+        <span class="text-slate-400 font-medium">AI Level:</span>
+        <div class="flex gap-1.5">
+          <button onclick="Game.setDifficulty('easy')" id="diff-easy"
+            class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 transition">Casual</button>
+          <button onclick="Game.setDifficulty('medium')" id="diff-medium"
+            class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold transition">Tactical</button>
+          <button onclick="Game.setDifficulty('hard')" id="diff-hard"
+            class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 transition">Unbeatable</button>
+        </div>
+      </div>
+
+      <!-- Mode-Specific Sub-Bar: Local 2P Custom Names -->
+      <div id="panel-local" class="hidden mt-2 glass-panel rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+        <input id="input-name-x" type="text" maxlength="12" value="Player 1" placeholder="Player X Name"
+          onchange="Game.updateLocalNames()"
+          class="w-1/2 bg-slate-900/70 border border-cyan-400/30 rounded-lg px-2.5 py-1 text-cyan-200 focus:outline-none focus:border-cyan-400" />
+        <span class="text-slate-500 font-bold">VS</span>
+        <input id="input-name-o" type="text" maxlength="12" value="Player 2" placeholder="Player O Name"
+          onchange="Game.updateLocalNames()"
+          class="w-1/2 bg-slate-900/70 border border-pink-400/30 rounded-lg px-2.5 py-1 text-pink-200 focus:outline-none focus:border-pink-400 text-right" />
+      </div>
+
+      <!-- Mode-Specific Sub-Bar: Online Multiplayer & Invite Link -->
+      <div id="panel-online" class="hidden mt-2 glass-panel rounded-xl p-3 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="online-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="online-status-text" class="font-medium text-slate-200">Ready to Host or Join</span>
+          </div>
+          <span id="online-role-badge" class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-display text-cyan-300">OFFLINE</span>
+        </div>
+
+        <!-- Host / Create Room & Copy Invite Link -->
+        <div id="online-controls-initial" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button onclick="OnlineManager.hostRoom()"
+            class="btn-neon py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500/25 to-blue-500/25 border border-cyan-400/50 text-cyan-200 font-semibold flex items-center justify-center gap-1.5">
+            ⚡ Create Invite Room
+          </button>
+          <div class="flex gap-1.5">
+            <input id="input-room-code" type="text" maxlength="8" placeholder="ROOM CODE"
+              class="w-full uppercase bg-slate-900/80 border border-white/15 rounded-xl px-2.5 py-1.5 text-white font-display text-center tracking-widest focus:outline-none focus:border-pink-400" />
+            <button onclick="OnlineManager.joinFromInput()"
+              class="btn-neon px-3 py-1.5 rounded-xl bg-pink-500/25 border border-pink-400/50 text-pink-200 font-semibold">
+              Join
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Room Invite Share Box -->
+        <div id="online-invite-box" class="hidden space-y-2 pt-1 border-t border-white/10">
+          <div class="flex items-center justify-between gap-2 bg-slate-950/70 p-2 rounded-xl border border-cyan-400/30">
+            <div class="truncate">
+              <span class="text-[10px] text-slate-400 block">ROOM CODE</span>
+              <span id="display-room-code" class="font-display font-bold text-sm text-cyan-300 tracking-widest">------</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="OnlineManager.copyInviteLink()"
+                class="btn-neon px-3 py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-bold text-xs shadow-[0_0_15px_rgba(0,243,255,0.4)]">
+                📋 Copy Invite Link
+              </button>
+              <button onclick="OnlineManager.shareInviteLink()" id="btn-native-share"
+                class="btn-neon px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs">
+                📤 Share
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. TURN STATUS PILL -->
+    <div id="turn-banner"
+      class="px-4 py-1.5 rounded-full glass-panel border border-cyan-400/40 text-xs sm:text-sm font-display font-bold tracking-wider text-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.2)] transition-all duration-300">
+      PLAYER X'S TURN
+    </div>
+
+    <!-- 4. INTERACTIVE 3D NEON GAME BOARD -->
+    <section class="board-stage px-1" id="board-stage">
+      <div class="board-3d" id="board-3d">
+        <!-- 9 Tiles generated via JS for clean event handling -->
+        <div id="strike-laser" class="strike-laser cyan"></div>
+      </div>
+    </section>
+
+    <!-- 5. QUICK ACTION BAR -->
+    <div class="flex items-center justify-center gap-3 mt-1">
+      <button onclick="Game.requestNewRound()"
+        class="btn-neon glass-panel px-5 py-2.5 rounded-xl border border-white/15 hover:border-cyan-400/50 text-xs sm:text-sm font-display font-bold text-white tracking-wider flex items-center gap-2">
+        <span>⚡</span> NEW ROUND
+      </button>
+    </div>
+
+  </main>
+
+  <!-- ========================================================================
+       VICTORY / DRAW CELEBRATION MODAL OVERLAY
+       ======================================================================== -->
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md transition-opacity duration-300">
+    <div id="victory-card" class="glass-panel max-w-sm w-full rounded-3xl p-6 text-center border-2 border-cyan-400/60 shadow-[0_0_50px_rgba(0,243,255,0.35)] transform scale-95 transition-transform duration-300">
+      <div id="victory-emoji" class="text-5xl mb-2 animate-bounce">🏆</div>
+      <h2 id="victory-title" class="font-display text-2xl sm:text-3xl font-black neon-text-cyan tracking-wider uppercase">
+        PLAYER X WINS!
+      </h2>
+      <p id="victory-subtitle" class="text-xs sm:text-sm text-slate-300 mt-1.5">
+        Dominating the neon grid!
+      </p>
+
+      <!-- Mini Match Summary -->
+      <div class="mt-4 py-2.5 px-4 rounded-2xl bg-slate-900/70 border border-white/10 flex justify-around text-xs">
+        <div>
+          <span class="text-slate-400 block">X Wins</span>
+          <span id="modal-score-x" class="font-display font-bold text-base text-cyan-300">0</span>
+        </div>
+        <div class="border-x border-white/10 px-4">
+          <span class="text-slate-400 block">Draws</span>
+          <span id="modal-score-draw" class="font-display font-bold text-base text-slate-200">0</span>
+        </div>
+        <div>
+          <span class="text-slate-400 block">O Wins</span>
+          <span id="modal-score-o" class="font-display font-bold text-base text-pink-400">0</span>
+        </div>
+      </div>
+
+      <div class="mt-5 flex gap-2.5">
+        <button onclick="Game.closeModal()"
+          class="btn-neon flex-1 py-3 rounded-xl glass-panel border border-white/15 text-xs font-semibold text-slate-300 hover:text-white">
+          View Board
+        </button>
+        <button onclick="Game.requestNewRound()"
+          class="btn-neon flex-1 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-pink-500 text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(0,243,255,0.4)]">
+          PLAY AGAIN ⚡
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       NON-INTRUSIVE TOAST NOTIFICATION
+       ======================================================================== -->
+  <div id="toast-box"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 px-4 py-2 rounded-full glass-panel border border-cyan-400/50 text-xs font-semibold text-cyan-200 shadow-[0_0_20px_rgba(0,243,255,0.3)]">
+    Notification
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="relative z-20 text-center py-2.5 text-[11px] text-slate-500">
+    Open-Source Neon 3D Engine • Zero-Backend WebRTC Multiplayer
+  </footer>
+
+  <!-- ========================================================================
+       GAME LOGIC, WEB AUDIO SYNTH, PEERJS MULTIPLAYER & CONFETTI VFX
+       ======================================================================== -->
+  <script>
+    /**
+     * ========================================================================
+     * MODULE 1: PROCEDURAL WEB AUDIO SYNTHESIZER (MUSIC + SFX)
+     * Zero external MP3 files required — guaranteed 100% uptime on GitHub Pages!
+     * ========================================================================
+     */
+    const SoundEngine = (() => {
+      let ctx = null;
+      let sfxEnabled = true;
+      let musicEnabled = false;
+      let musicInterval = null;
+      let masterGain = null;
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = 0.35;
+          masterGain.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      }
+
+      // Futuristic tactile pop when placing X or O
+      function playMove(player) {
+        if (!sfxEnabled) return;
+        ensureContext();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = player === 'X' ? 'triangle' : 'sine';
+        const baseFreq = player === 'X' ? 420 : 330;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, now + 0.11);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      // Subtle UI click/hover tick
+      function playTick() {
+        if (!sfxEnabled) return;
+        ensureContext();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(750, now);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      }
+
+      // Celebratory Synth Arpeggio on Win
+      function playVictory() {
+        if (!sfxEnabled) return;
+        ensureContext();
+        const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51]; // C5 Major9 arpeggio
+        notes.forEach((freq, idx) => {
+          const now = ctx.currentTime + idx * 0.085;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+          osc.connect(gain);
+          gain.connect(masterGain);
+          osc.start(now);
+          osc.stop(now + 0.48);
+        });
+      }
+
+      // Soft Neutral Synth Chord on Draw
+      function playDraw() {
+        if (!sfxEnabled) return;
+        ensureContext();
+        [392.0, 349.23].forEach((freq, idx) => {
+          const now = ctx.currentTime + idx * 0.14;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(gain);
+          gain.connect(masterGain);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        });
+      }
+
+      // Soft Ambient Cyberpunk Pad Loop
+      function startAmbientLoop() {
+        ensureContext();
+        const chords = [
+          [130.81, 196.00, 246.94, 293.66], // Cmaj9
+          [110.00, 164.81, 196.00, 246.94], // Am9
+          [87.31,  130.81, 174.61, 220.00], // Fmaj7
+          [98.00,  146.83, 196.00, 246.94]  // G6
+        ];
+        let step = 0;
+
+        const playPadChord = () => {
+          if (!musicEnabled) return;
+          const chord = chords[step % chords.length];
+          step++;
+          const now = ctx.currentTime;
+
+          chord.forEach((freq) => {
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(650, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.065, now + 1.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 3.8);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(masterGain);
+
+            osc.start(now);
+            osc.stop(now + 3.9);
+          });
+        };
+
+        playPadChord();
+        musicInterval = setInterval(playPadChord, 3800);
+      }
+
+      function stopAmbientLoop() {
+        if (musicInterval) {
+          clearInterval(musicInterval);
+          musicInterval = null;
+        }
+      }
+
+      function toggleMusic() {
+        musicEnabled = !musicEnabled;
+        const btn = document.getElementById('btn-music');
+        const label = document.getElementById('label-music');
+        if (musicEnabled) {
+          startAmbientLoop();
+          btn.classList.add('text-cyan-300', 'border-cyan-400/40');
+          btn.classList.remove('text-slate-300');
+          label.textContent = 'Music: On';
+          UI.toast('🎵 Soft Ambient Synth Enabled');
+        } else {
+          stopAmbientLoop();
+          btn.classList.remove('text-cyan-300', 'border-cyan-400/40');
+          btn.classList.add('text-slate-300');
+          label.textContent = 'Music: Off';
+        }
+      }
+
+      function toggleSfx() {
+        sfxEnabled = !sfxEnabled;
+        const btn = document.getElementById('btn-sfx');
+        const icon = document.getElementById('icon-sfx');
+        const label = document.getElementById('label-sfx');
+        if (sfxEnabled) {
+          playTick();
+          btn.classList.add('text-cyan-300', 'border-cyan-400/30');
+          icon.textContent = '🔊';
+          label.textContent = 'SFX: On';
+        } else {
+          btn.classList.remove('text-cyan-300', 'border-cyan-400/30');
+          icon.textContent = '🔇';
+          label.textContent = 'SFX: Off';
+        }
+      }
+
+      return { playMove, playTick, playVictory, playDraw, toggleMusic, toggleSfx };
+    })();
+
+    /**
+     * ========================================================================
+     * MODULE 2: NEON CONFETTI & PARTICLE CELEBRATION ENGINE
+     * ========================================================================
+     */
+    const CelebrationFX = (() => {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      let particles = [];
+      let animId = null;
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function launch(winner) {
+        const palette = winner === 'X'
+          ? ['#00f3ff', '#38bdf8', '#ffffff', '#818cf8']
+          : winner === 'O'
+          ? ['#ff007f', '#f472b6', '#ffffff', '#c084fc']
+          : ['#00f3ff', '#ff007f', '#fbbf24'];
+
+        particles = [];
+        const origins = [
+          { x: canvas.width * 0.25, y: canvas.height * 0.55 },
+          { x: canvas.width * 0.50, y: canvas.height * 0.45 },
+          { x: canvas.width * 0.75, y: canvas.height * 0.55 }
+        ];
+
+        origins.forEach((origin) => {
+          for (let i = 0; i < 55; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 3 + Math.random() * 9;
+            particles.push({
+              x: origin.x,
+              y: origin.y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 4,
+              size: 4 + Math.random() * 6,
+              color: palette[Math.floor(Math.random() * palette.length)],
+              alpha: 1,
+              rotation: Math.random() * 360,
+              vRot: (Math.random() - 0.5) * 12
+            });
+          }
+        });
+
+        if (!animId) loop();
+      }
+
+      function loop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.22; // gravity
+          p.vx *= 0.985;
+          p.rotation += p.vRot;
+          p.alpha -= 0.011;
+
+          if (p.alpha > 0) {
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rotation * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+        });
+
+        particles = particles.filter((p) => p.alpha > 0);
+        if (particles.length > 0) {
+          animId = requestAnimationFrame(loop);
+        } else {
+          animId = null;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      return { launch };
+    })();
+
+    /**
+     * ========================================================================
+     * MODULE 3: UI HELPERS & 3D PARALLAX TILT INTERACTION
+     * ========================================================================
+     */
+    const UI = (() => {
+      let toastTimer = null;
+
+      function toast(message) {
+        const el = document.getElementById('toast-box');
+        el.textContent = message;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2600);
+      }
+
+      // Subtle 3D perspective mouse/touch tilt on the board
+      function init3DTilt() {
+        const stage = document.getElementById('board-stage');
+        const board = document.getElementById('board-3d');
+
+        stage.addEventListener('mousemove', (e) => {
+          const rect = stage.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width - 0.5;
+          const y = (e.clientY - rect.top) / rect.height - 0.5;
+          const rotY = x * 14;
+          const rotX = 10 - y * 14;
+          board.style.transform = `rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+        });
+
+        stage.addEventListener('mouseleave', () => {
+          board.style.transform = 'rotateX(10deg) rotateY(0deg)';
+        });
+      }
+
+      return { toast, init3DTilt };
+    })();
+
+    /**
+     * ========================================================================
+     * MODULE 4: SERVERLESS ONLINE MULTIPLAYER (PEERJS WEBRTC + INVITE LINKS)
+     * ========================================================================
+     */
+    const OnlineManager = (() => {
+      let peer = null;
+      let conn = null;
+      let mySymbol = null; // 'X' for Host, 'O' for Guest
+      let roomCode = '';
+
+      function generateShortCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 6; i++) {
+          code += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return code;
+      }
+
+      function getInviteUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', roomCode);
+        return url.toString();
+      }
+
+      function setStatus(text, state = 'waiting') {
+        const statusEl = document.getElementById('online-status-text');
+        const dotEl = document.getElementById('online-dot');
+        statusEl.textContent = text;
+        dotEl.className = 'w-2.5 h-2.5 rounded-full ' + (
+          state === 'connected' ? 'bg-emerald-400 shadow-[0_0_10px_#34d399]' :
+          state === 'error'     ? 'bg-rose-500' :
+                                  'bg-amber-400 animate-pulse'
+        );
+      }
+
+      function hostRoom() {
+        cleanup();
+        roomCode = generateShortCode();
+        mySymbol = 'X';
+        const peerId = `neon3d-ttt-${roomCode}`;
+
+        setStatus('Creating encrypted room...', 'waiting');
+        document.getElementById('online-role-badge').textContent = 'HOST (X)';
+
+        peer = new Peer(peerId);
+
+        peer.on('open', () => {
+          setStatus('Waiting for friend to join...', 'waiting');
+          document.getElementById('display-room-code').textContent = roomCode;
+          document.getElementById('online-invite-box').classList.remove('hidden');
+          UI.toast(`⚡ Room ${roomCode} created! Share invite link.`);
+        });
+
+        peer.on('connection', (connection) => {
+          if (conn && conn.open) {
+            connection.close();
+            return;
+          }
+          conn = connection;
+          setupConnectionHandlers();
+        });
+
+        peer.on('error', (err) => {
+          setStatus('Connection error. Try again.', 'error');
+          UI.toast('⚠️ Network error: ' + err.type);
+        });
+      }
+
+      function joinRoom(code) {
+        const cleanCode = (code || '').trim().toUpperCase();
+        if (cleanCode.length < 4) {
+          UI.toast('⚠️ Please enter a valid Room Code');
+          return;
+        }
+
+        cleanup();
+        roomCode = cleanCode;
+        mySymbol = 'O';
+        const targetPeerId = `neon3d-ttt-${roomCode}`;
+
+        setStatus(`Connecting to Room ${roomCode}...`, 'waiting');
+        document.getElementById('online-role-badge').textContent = 'GUEST (O)';
+
+        peer = new Peer();
+
+        peer.on('open', () => {
+          conn = peer.connect(targetPeerId, { reliable: true });
+          setupConnectionHandlers();
+        });
+
+        peer.on('error', (err) => {
+          setStatus('Room not found or offline.', 'error');
+          UI.toast('❌ Could not find Room ' + roomCode);
+        });
+      }
+
+      function joinFromInput() {
+        const val = document.getElementById('input-room-code').value;
+        joinRoom(val);
+      }
+
+      function setupConnectionHandlers() {
+        conn.on('open', () => {
+          setStatus(`Connected! Room: ${roomCode}`, 'connected');
+          document.getElementById('display-room-code').textContent = roomCode;
+          document.getElementById('online-invite-box').classList.remove('hidden');
+          Game.startOnlineMatch(mySymbol);
+          UI.toast('🎉 Friend joined! Match started!');
+        });
+
+        conn.on('data', (payload) => {
+          if (!payload || typeof payload !== 'object') return;
+          if (payload.type === 'MOVE') {
+            Game.applyRemoteMove(payload.index, payload.symbol);
+          } else if (payload.type === 'NEW_ROUND') {
+            Game.startNewRound(true);
+            UI.toast('🔄 Opponent started a new round!');
+          } else if (payload.type === 'RESET_SCORES') {
+            Game.resetScores(true);
+          }
+        });
+
+        conn.on('close', () => {
+          setStatus('Opponent disconnected.', 'error');
+          UI.toast('⚠️ Opponent left the room.');
+        });
+      }
+
+      function sendMove(index, symbol) {
+        if (conn && conn.open) {
+          conn.send({ type: 'MOVE', index, symbol });
+        }
+      }
+
+      function sendNewRound() {
+        if (conn && conn.open) {
+          conn.send({ type: 'NEW_ROUND' });
+        }
+      }
+
+      function sendResetScores() {
+        if (conn && conn.open) {
+          conn.send({ type: 'RESET_SCORES' });
+        }
+      }
+
+      function copyInviteLink() {
+        const link = getInviteUrl();
+        const tempInput = document.createElement('input');
+        tempInput.value = link;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        SoundEngine.playTick();
+        UI.toast('📋 Invite Link copied! Send it to your friend.');
+      }
+
+      async function shareInviteLink() {
+        const link = getInviteUrl();
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: 'Neon 3D Tic-Tac-Toe Challenge!',
+              text: `Join my Neon 3D Tic-Tac-Toe match! Room Code: ${roomCode}`,
+              url: link
+            });
+          } catch (_) {
+            copyInviteLink();
+          }
+        } else {
+          copyInviteLink();
+        }
+      }
+
+      function cleanup() {
+        if (conn) {
+          try { conn.close(); } catch (_) {}
+          conn = null;
+        }
+        if (peer) {
+          try { peer.destroy(); } catch (_) {}
+          peer = null;
+        }
+      }
+
+      function isConnected() {
+        return Boolean(conn && conn.open);
+      }
+
+      function getMySymbol() {
+        return mySymbol;
+      }
+
+      return {
+        hostRoom,
+        joinRoom,
+        joinFromInput,
+        sendMove,
+        sendNewRound,
+        sendResetScores,
+        copyInviteLink,
+        shareInviteLink,
+        cleanup,
+        isConnected,
+        getMySymbol
+      };
+    })();
+
+    /**
+     * ========================================================================
+     * MODULE 5: CORE TIC-TAC-TOE GAME ENGINE & MINIMAX AI
+     * ========================================================================
+     */
+    const Game = (() => {
+      const WIN_COMBOS = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+        [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+        [0, 4, 8], [2, 4, 6]             // Diagonals
+      ];
+
+      let board = Array(9).fill(null);
+      let currentPlayer = 'X';
+      let startingPlayer = 'X';
+      let isGameOver = false;
+      let isAiThinking = false;
+      let mode = 'ai'; // 'ai' | 'local' | 'online'
+      let difficulty = 'medium'; // 'easy' | 'medium' | 'hard'
+
+      // Persistent Continuous Scoreboard State
+      let scores = { X: 0, O: 0, draw: 0 };
+      let streak = { player: null, count: 0 };
+
+      // Build the 9 3D tiles on boot
+      function initBoardDOM() {
+        const boardEl = document.getElementById('board-3d');
+        for (let i = 0; i < 9; i++) {
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          tile.className = 'tile-3d';
+          tile.dataset.index = i;
+          tile.setAttribute('aria-label', `Grid cell ${i + 1}`);
+          tile.addEventListener('click', () => handleTileClick(i));
+          boardEl.appendChild(tile);
+        }
+      }
+
+      function renderTokenSVG(symbol) {
+        if (symbol === 'X') {
+          return `
+            <svg class="token-svg" viewBox="0 0 100 100">
+              <line x1="22" y1="22" x2="78" y2="78" class="token-x-stroke" />
+              <line x1="78" y1="22" x2="22" y2="78" class="token-x-stroke" />
+            </svg>`;
+        }
+        return `
+          <svg class="token-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="31" class="token-o-stroke" />
+          </svg>`;
+      }
+
+      function handleTileClick(index) {
+        if (isGameOver || isAiThinking || board[index] !== null) return;
+
+        // Online mode guard: only play on your own turn when connected
+        if (mode === 'online') {
+          if (!OnlineManager.isConnected()) {
+            UI.toast('🌐 Create or join an online room first!');
+            return;
+          }
+          if (currentPlayer !== OnlineManager.getMySymbol()) {
+            UI.toast("⏳ Wait for opponent's move!");
+            return;
+          }
+        }
+
+        makeMove(index, currentPlayer);
+
+        if (mode === 'online') {
+          OnlineManager.sendMove(index, board[index]);
+        }
+
+        // Trigger Smart AI response if applicable
+        if (!isGameOver && mode === 'ai' && currentPlayer === 'O') {
+          triggerAiTurn();
+        }
+      }
+
+      function applyRemoteMove(index, symbol) {
+        if (isGameOver || board[index] !== null) return;
+        makeMove(index, symbol);
+      }
+
+      function makeMove(index, symbol) {
+        board[index] = symbol;
+        SoundEngine.playMove(symbol);
+
+        const tiles = document.querySelectorAll('.tile-3d');
+        const tile = tiles[index];
+        tile.classList.add('occupied');
+        tile.innerHTML = renderTokenSVG(symbol);
+
+        const winResult = evaluateBoard(board);
+        if (winResult) {
+          handleGameEnd(winResult);
+          return;
+        }
+
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        updateTurnBanner();
+      }
+
+      function evaluateBoard(b) {
+        for (const combo of WIN_COMBOS) {
+          const [a, c, d] = combo;
+          if (b[a] && b[a] === b[c] && b[a] === b[d]) {
+            return { winner: b[a], combo };
+          }
+        }
+        if (b.every((cell) => cell !== null)) {
+          return { winner: 'draw', combo: null };
+        }
+        return null;
+      }
+
+      function handleGameEnd({ winner, combo }) {
+        isGameOver = true;
+        const boardEl = document.getElementById('board-3d');
+        const tiles = document.querySelectorAll('.tile-3d');
+        tiles.forEach((t) => t.classList.add('board-locked'));
+
+        if (winner === 'draw') {
+          scores.draw++;
+          streak = { player: null, count: 0 };
+          SoundEngine.playDraw();
+          updateScoreboardUI();
+          showVictoryModal('draw');
+          return;
+        }
+
+        // Update winner score & continuous streak
+        scores[winner]++;
+        if (streak.player === winner) {
+          streak.count++;
+        } else {
+          streak = { player: winner, count: 1 };
+        }
+
+        // Highlight winning 3D tiles & draw glowing laser line
+        combo.forEach((idx) => {
+          tiles[idx].classList.add(winner === 'X' ? 'win-tile-x' : 'win-tile-o');
+        });
+        boardEl.classList.add(winner === 'X' ? 'victory-pulse-x' : 'victory-pulse-o');
+        drawStrikeLaser(combo, winner);
+
+        SoundEngine.playVictory();
+        CelebrationFX.launch(winner);
+        updateScoreboardUI();
+
+        setTimeout(() => showVictoryModal(winner), 520);
+      }
+
+      function drawStrikeLaser(combo, winner) {
+        const boardEl = document.getElementById('board-3d');
+        const tiles = document.querySelectorAll('.tile-3d');
+        const laser = document.getElementById('strike-laser');
+
+        const firstRect = tiles[combo[0]].getBoundingClientRect();
+        const lastRect = tiles[combo[2]].getBoundingClientRect();
+        const boardRect = boardEl.getBoundingClientRect();
+
+        const x1 = firstRect.left + firstRect.width / 2 - boardRect.left;
+        const y1 = firstRect.top + firstRect.height / 2 - boardRect.top;
+        const x2 = lastRect.left + lastRect.width / 2 - boardRect.left;
+        const y2 = lastRect.top + lastRect.height / 2 - boardRect.top;
+
+        const length = Math.hypot(x2 - x1, y2 - y1);
+        const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+
+        laser.className = `strike-laser ${winner === 'X' ? 'cyan' : 'magenta'}`;
+        laser.style.width = `${length}px`;
+        laser.style.left = `${x1}px`;
+        laser.style.top = `${y1 - 3}px`;
+        laser.style.transform = `translateZ(34px) rotate(${angle}deg) scaleX(0)`;
+
+        requestAnimationFrame(() => {
+          laser.style.transform = `translateZ(34px) rotate(${angle}deg) scaleX(1)`;
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         SMART AI ENGINE (CASUAL / TACTICAL / UNBEATABLE MINIMAX)
+         ---------------------------------------------------------------------- */
+      function triggerAiTurn() {
+        isAiThinking = true;
+        updateTurnBanner();
+
+        setTimeout(() => {
+          if (isGameOver) {
+            isAiThinking = false;
+            return;
+          }
+          const moveIndex = computeAiMove();
+          isAiThinking = false;
+          if (moveIndex !== null && moveIndex !== undefined) {
+            makeMove(moveIndex, 'O');
+          }
+        }, 420);
+      }
+
+      function computeAiMove() {
+        const available = board
+          .map((val, idx) => (val === null ? idx : null))
+          .filter((v) => v !== null);
+        if (available.length === 0) return null;
+
+        if (difficulty === 'easy') {
+          return available[Math.floor(Math.random() * available.length)];
+        }
+
+        if (difficulty === 'medium') {
+          // 65% optimal minimax, 35% casual move
+          if (Math.random() < 0.35) {
+            return available[Math.floor(Math.random() * available.length)];
+          }
+        }
+
+        // Unbeatable Minimax with Alpha-Beta Pruning
+        let bestScore = -Infinity;
+        let bestMove = available[0];
+        for (const idx of available) {
+          board[idx] = 'O';
+          const score = minimax(board, 0, false, -Infinity, Infinity);
+          board[idx] = null;
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = idx;
+          }
+        }
+        return bestMove;
+      }
+
+      function minimax(b, depth, isMaximizing, alpha, beta) {
+        const res = evaluateBoard(b);
+        if (res) {
+          if (res.winner === 'O') return 10 - depth;
+          if (res.winner === 'X') return depth - 10;
+          return 0;
+        }
+
+        if (isMaximizing) {
+          let maxEval = -Infinity;
+          for (let i = 0; i < 9; i++) {
+            if (b[i] === null) {
+              b[i] = 'O';
+              const evalScore = minimax(b, depth + 1, false, alpha, beta);
+              b[i] = null;
+              maxEval = Math.max(maxEval, evalScore);
+              alpha = Math.max(alpha, evalScore);
+              if (beta <= alpha) break;
+            }
+          }
+          return maxEval;
+        } else {
+          let minEval = Infinity;
+          for (let i = 0; i < 9; i++) {
+            if (b[i] === null) {
+              b[i] = 'X';
+              const evalScore = minimax(b, depth + 1, true, alpha, beta);
+              b[i] = null;
+              minEval = Math.min(minEval, evalScore);
+              beta = Math.min(beta, evalScore);
+              if (beta <= alpha) break;
+            }
+          }
+          return minEval;
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         UI UPDATES, MODES & ROUND MANAGEMENT
+         ---------------------------------------------------------------------- */
+      function getPlayerNames() {
+        if (mode === 'ai') {
+          return { X: 'You (X)', O: `AI (${difficulty.toUpperCase()})` };
+        }
+        if (mode === 'local') {
+          const nx = document.getElementById('input-name-x').value.trim() || 'Player 1';
+          const ny = document.getElementById('input-name-o').value.trim() || 'Player 2';
+          return { X: nx, O: ny };
+        }
+        const mySym = OnlineManager.getMySymbol();
+        return {
+          X: mySym === 'X' ? 'You (Host)' : 'Friend (Host)',
+          O: mySym === 'O' ? 'You (Guest)' : 'Friend (Guest)'
+        };
+      }
+
+      function updateScoreboardUI() {
+        const names = getPlayerNames();
+        document.getElementById('name-x-display').textContent = names.X;
+        document.getElementById('name-o-display').textContent = names.O;
+
+        document.getElementById('score-x').textContent = scores.X;
+        document.getElementById('score-o').textContent = scores.O;
+        document.getElementById('score-draw').textContent = scores.draw;
+
+        const streakEl = document.getElementById('streak-badge');
+        if (streak.count > 0 && streak.player) {
+          streakEl.textContent = `🔥 ${streak.player} Streak: ${streak.count}`;
+        } else {
+          streakEl.textContent = '🔥 Streak: 0';
+        }
+      }
+
+      function updateTurnBanner() {
+        const banner = document.getElementById('turn-banner');
+        const cardX = document.getElementById('card-score-x');
+        const cardO = document.getElementById('card-score-o');
+        const names = getPlayerNames();
+
+        if (isAiThinking) {
+          banner.textContent = '🤖 AI CALCULATING MOVE...';
+          banner.className = 'px-4 py-1.5 rounded-full glass-panel border border-pink-400/50 text-xs sm:text-sm font-display font-bold tracking-wider text-pink-300 shadow-[0_0_15px_rgba(255,0,127,0.25)] transition-all';
+          return;
+        }
+
+        if (currentPlayer === 'X') {
+          banner.textContent = `✕ ${names.X.toUpperCase()}'S TURN`;
+          banner.className = 'px-4 py-1.5 rounded-full glass-panel border border-cyan-400/50 text-xs sm:text-sm font-display font-bold tracking-wider text-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.25)] transition-all';
+          cardX.classList.add('neon-border-cyan');
+          cardO.classList.remove('neon-border-magenta');
+        } else {
+          banner.textContent = `◯ ${names.O.toUpperCase()}'S TURN`;
+          banner.className = 'px-4 py-1.5 rounded-full glass-panel border border-pink-400/50 text-xs sm:text-sm font-display font-bold tracking-wider text-pink-300 shadow-[0_0_15px_rgba(255,0,127,0.25)] transition-all';
+          cardO.classList.add('neon-border-magenta');
+          cardX.classList.remove('neon-border-cyan');
+        }
+      }
+
+      function showVictoryModal(winner) {
+        const modal = document.getElementById('victory-modal');
+        const card = document.getElementById('victory-card');
+        const emoji = document.getElementById('victory-emoji');
+        const title = document.getElementById('victory-title');
+        const sub = document.getElementById('victory-subtitle');
+        const names = getPlayerNames();
+
+        document.getElementById('modal-score-x').textContent = scores.X;
+        document.getElementById('modal-score-draw').textContent = scores.draw;
+        document.getElementById('modal-score-o').textContent = scores.O;
+
+        if (winner === 'draw') {
+          emoji.textContent = '⚡';
+          title.textContent = 'NEON STALEMATE!';
+          title.className = 'font-display text-2xl sm:text-3xl font-black text-amber-300 tracking-wider uppercase';
+          sub.textContent = 'Equal tactical mastery on the grid.';
+          card.style.borderColor = 'rgba(251, 191, 36, 0.6)';
+        } else if (winner === 'X') {
+          emoji.textContent = '🏆';
+          title.textContent = `${names.X} WINS!`;
+          title.className = 'font-display text-2xl sm:text-3xl font-black neon-text-cyan tracking-wider uppercase';
+          sub.textContent = streak.count > 1 ? `🔥 Unstoppable ${streak.count}-win streak!` : 'Clean cybernetic victory!';
+          card.style.borderColor = 'rgba(0, 243, 255, 0.65)';
+        } else {
+          emoji.textContent = '👑';
+          title.textContent = `${names.O} WINS!`;
+          title.className = 'font-display text-2xl sm:text-3xl font-black neon-text-magenta tracking-wider uppercase';
+          sub.textContent = streak.count > 1 ? `🔥 Dominating ${streak.count}-win streak!` : 'Neon grid conquered!';
+          card.style.borderColor = 'rgba(255, 0, 127, 0.65)';
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeModal() {
+        const modal = document.getElementById('victory-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function requestNewRound() {
+        SoundEngine.playTick();
+        if (mode === 'online' && OnlineManager.isConnected()) {
+          OnlineManager.sendNewRound();
+        }
+        startNewRound();
+      }
+
+      function startNewRound(fromRemote = false) {
+        closeModal();
+        board = Array(9).fill(null);
+        isGameOver = false;
+        isAiThinking = false;
+
+        // Alternate starting player in offline modes; keep X starting in online for deterministic sync
+        if (mode === 'online') {
+          currentPlayer = 'X';
+        } else {
+          startingPlayer = startingPlayer === 'X' ? 'O' : 'X';
+          currentPlayer = startingPlayer;
+        }
+
+        const boardEl = document.getElementById('board-3d');
+        boardEl.classList.remove('victory-pulse-x', 'victory-pulse-o');
+
+        const laser = document.getElementById('strike-laser');
+        laser.style.transform = 'translateZ(34px) scaleX(0)';
+
+        const tiles = document.querySelectorAll('.tile-3d');
+        tiles.forEach((tile) => {
+          tile.innerHTML = '';
+          tile.className = 'tile-3d';
+        });
+
+        updateScoreboardUI();
+        updateTurnBanner();
+
+        if (!fromRemote && mode === 'ai' && currentPlayer === 'O') {
+          triggerAiTurn();
+        }
+      }
+
+      function setMode(newMode) {
+        SoundEngine.playTick();
+        mode = newMode;
+
+        // Update Tab Styles
+        ['ai', 'local', 'online'].forEach((m) => {
+          const tab = document.getElementById(`tab-${m}`);
+          const panel = document.getElementById(`panel-${m}`);
+          if (m === newMode) {
+            tab.className = 'py-2 px-2 rounded-xl transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-[0_0_12px_rgba(0,243,255,0.2)]';
+            panel.classList.remove('hidden');
+          } else {
+            tab.className = 'py-2 px-2 rounded-xl transition-all text-slate-400 hover:text-white border border-transparent';
+            panel.classList.add('hidden');
+          }
+        });
+
+        startingPlayer = 'X';
+        startNewRound();
+      }
+
+      function setDifficulty(level) {
+        SoundEngine.playTick();
+        difficulty = level;
+        ['easy', 'medium', 'hard'].forEach((lvl) => {
+          const btn = document.getElementById(`diff-${lvl}`);
+          if (lvl === level) {
+            btn.className = 'px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold transition';
+          } else {
+            btn.className = 'px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 transition';
+          }
+        });
+        updateScoreboardUI();
+        updateTurnBanner();
+      }
+
+      function updateLocalNames() {
+        updateScoreboardUI();
+        updateTurnBanner();
+      }
+
+      function startOnlineMatch(mySym) {
+        scores = { X: 0, O: 0, draw: 0 };
+        streak = { player: null, count: 0 };
+        startingPlayer = 'X';
+        startNewRound();
+      }
+
+      function resetScores(fromRemote = false) {
+        SoundEngine.playTick();
+        scores = { X: 0, O: 0, draw: 0 };
+        streak = { player: null, count: 0 };
+        updateScoreboardUI();
+        if (!fromRemote && mode === 'online' && OnlineManager.isConnected()) {
+          OnlineManager.sendResetScores();
+        }
+        UI.toast('↺ Scoreboard Reset');
+      }
+
+      // Bootstrap on DOM Ready
+      function init() {
+        initBoardDOM();
+        UI.init3DTilt();
+        updateScoreboardUI();
+        updateTurnBanner();
+
+        // Check if opened via a shared invite link (?room=XXXXXX)
+        const params = new URLSearchParams(window.location.search);
+        const invitedRoom = params.get('room');
+        if (invitedRoom) {
+          setMode('online');
+          document.getElementById('input-room-code').value = invitedRoom.toUpperCase();
+          setTimeout(() => OnlineManager.joinRoom(invitedRoom), 450);
+        }
+      }
+
+      return {
+        init,
+        setMode,
+        setDifficulty,
+        updateLocalNames,
+        requestNewRound,
+        startNewRound,
+        applyRemoteMove,
+        startOnlineMatch,
+        resetScores,
+        closeModal
+      };
+    })();
+
+    window.addEventListener('DOMContentLoaded', Game.init);
+  </script>
+</body>
+</html>
