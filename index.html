@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TIC TAC TOE // 3D Neon</title>
+  <title>TIC TAC TOE // 3D Arena</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- MQTT.js over Secure WebSockets (Works reliably across VPNs, Mobile Data, Wi-Fi & Firewalls) -->
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <!-- MQTT.js v5 over Secure WebSockets (Dual Parallel Relay Engine) -->
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 
   <!-- Google Fonts: Orbitron & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -18,17 +18,49 @@
 
   <style>
     /* ==========================================================================
-       1. DESIGN TOKENS & LUMINOUS STUDIO ENVIRONMENT
+       1. DYNAMIC SHADED THEME TOKENS (DEFAULT: CRIMSON RED)
        ========================================================================== */
     :root {
-      --bg-studio: #0e162e;
-      --bg-surface: rgba(24, 36, 72, 0.72);
-      --border-glass: rgba(255, 255, 255, 0.22);
-      --neon-cyan: #00f3ff;
-      --neon-cyan-glow: rgba(0, 243, 255, 0.65);
-      --neon-magenta: #ff1e8a;
-      --neon-magenta-glow: rgba(255, 30, 138, 0.65);
-      --text-primary: #f8fafc;
+      --bg-top: #380914;
+      --bg-mid: #1d060d;
+      --bg-bottom: #0b0205;
+
+      --surface-glass: rgba(48, 10, 20, 0.76);
+      --border-glass: rgba(255, 130, 150, 0.28);
+
+      --board-grad-1: rgba(140, 22, 46, 0.72);
+      --board-grad-2: rgba(76, 11, 26, 0.85);
+      --board-grad-3: rgba(38, 5, 13, 0.94);
+      --board-slab: #1c040b;
+
+      --tile-grad-1: rgba(255, 165, 180, 0.25);
+      --tile-grad-2: rgba(175, 32, 62, 0.38);
+      --tile-grad-3: rgba(74, 12, 27, 0.72);
+      --tile-hover-1: rgba(255, 195, 205, 0.36);
+      --tile-hover-2: rgba(220, 48, 82, 0.52);
+      --tile-hover-3: rgba(98, 16, 36, 0.82);
+
+      --primary: #ff2a55;
+      --primary-light: #ff859d;
+      --primary-depth: #9f1239;
+      --primary-glow: rgba(255, 42, 85, 0.65);
+
+      --secondary: #fbbf24;
+      --secondary-light: #fde68a;
+      --secondary-depth: #b45309;
+      --secondary-glow: rgba(251, 191, 36, 0.65);
+
+      --orb-1: #e11d48;
+      --orb-2: #9f1239;
+      --orb-3: rgba(244, 63, 94, 0.38);
+
+      --title-edge-1: #fda4af;
+      --title-edge-2: #f43f5e;
+      --title-edge-3: #be123c;
+      --title-edge-4: #881337;
+
+      --btn-grad: linear-gradient(135deg, #ff2a55 0%, #fb7185 50%, #fbbf24 100%);
+      --text-primary: #fff5f7;
     }
 
     * {
@@ -42,7 +74,7 @@
       width: 100%;
       height: 100dvh;
       max-height: 100dvh;
-      background-color: var(--bg-studio);
+      background-color: var(--bg-bottom);
       color: var(--text-primary);
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       overflow: hidden;
@@ -71,15 +103,16 @@
       transform-style: preserve-3d;
       animation: titleFloat3D 4.5s ease-in-out infinite alternate;
       text-shadow:
-        0 1px 0 #22d3ee,
-        0 2px 0 #0891b2,
-        0 3px 0 #0e7490,
-        0 4px 0 #155e75,
-        0 5px 0 #1e293b,
-        0 8px 16px rgba(0, 0, 0, 0.65),
-        -3px 0 20px rgba(0, 243, 255, 0.8),
-        3px 0 20px rgba(255, 30, 138, 0.8),
-        0 0 38px rgba(0, 243, 255, 0.5);
+        0 1px 0 var(--title-edge-1),
+        0 2px 0 var(--title-edge-2),
+        0 3px 0 var(--title-edge-3),
+        0 4px 0 var(--title-edge-4),
+        0 5px 0 #14050a,
+        0 8px 18px rgba(0, 0, 0, 0.72),
+        -3px 0 22px var(--primary-glow),
+        3px 0 22px var(--secondary-glow),
+        0 0 38px var(--primary-glow);
+      transition: text-shadow 0.35s ease;
     }
 
     @keyframes titleFloat3D {
@@ -88,23 +121,23 @@
     }
 
     /* ==========================================================================
-       3. BRIGHT STUDIO AMBIENT BACKGROUND & RIM LIGHTING
+       3. SHADED STUDIO AMBIENT BACKGROUND & RIM LIGHTING
        ========================================================================== */
     .studio-bg {
       position: fixed;
       inset: 0;
       z-index: 0;
       pointer-events: none;
-      background:
-        radial-gradient(circle at 50% 18%, #263b7a 0%, #131e42 48%, #0a1024 100%);
+      background: radial-gradient(circle at 50% 18%, var(--bg-top) 0%, var(--bg-mid) 48%, var(--bg-bottom) 100%);
+      transition: background 0.4s ease;
     }
 
     .studio-grid {
       position: absolute;
       inset: -50%;
       background-image:
-        linear-gradient(to right, rgba(125, 211, 252, 0.08) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(244, 114, 182, 0.08) 1px, transparent 1px);
+        linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
       background-size: 52px 52px;
       transform: perspective(600px) rotateX(62deg) translateY(-80px);
       animation: gridScroll 22s linear infinite;
@@ -118,32 +151,33 @@
     .orb {
       position: absolute;
       border-radius: 9999px;
-      filter: blur(85px);
-      opacity: 0.52;
+      filter: blur(90px);
+      opacity: 0.56;
       animation: floatOrb 14s ease-in-out infinite alternate;
+      transition: background 0.45s ease;
     }
 
-    .orb-cyan {
-      width: 380px;
-      height: 380px;
-      background: #00f3ff;
-      top: -90px;
-      left: -60px;
+    .orb-1 {
+      width: 390px;
+      height: 390px;
+      background: var(--orb-1);
+      top: -95px;
+      left: -65px;
     }
 
-    .orb-magenta {
-      width: 400px;
-      height: 400px;
-      background: #ff1e8a;
-      bottom: -90px;
-      right: -60px;
+    .orb-2 {
+      width: 410px;
+      height: 410px;
+      background: var(--orb-2);
+      bottom: -95px;
+      right: -65px;
       animation-delay: -7s;
     }
 
-    .orb-center {
-      width: 420px;
-      height: 320px;
-      background: rgba(99, 102, 241, 0.45);
+    .orb-3 {
+      width: 440px;
+      height: 330px;
+      background: var(--orb-3);
       top: 38%;
       left: 50%;
       transform: translate(-50%, -50%);
@@ -155,62 +189,88 @@
     }
 
     /* ==========================================================================
-       4. GLASSMORPHISM & ACTIVE PLAYER PILL STYLES
+       4. GLASSMORPHISM, THEME SWATCHES & ACTIVE PLAYER PILLS
        ========================================================================== */
     .glass-panel {
-      background: var(--bg-surface);
+      background: var(--surface-glass);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--border-glass);
       box-shadow:
-        0 18px 42px rgba(4, 8, 22, 0.5),
+        0 18px 42px rgba(4, 2, 10, 0.55),
         inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transition: background 0.35s ease, border-color 0.35s ease;
     }
 
-    .neon-text-cyan {
-      color: var(--neon-cyan);
-      text-shadow: 0 0 12px var(--neon-cyan-glow), 0 0 26px var(--neon-cyan-glow);
+    .primary-gradient-btn {
+      background: var(--btn-grad);
+      color: #0b0408;
+      box-shadow: 0 0 26px var(--primary-glow);
+      transition: all 0.25s ease;
     }
 
-    .neon-text-magenta {
-      color: var(--neon-magenta);
-      text-shadow: 0 0 12px var(--neon-magenta-glow), 0 0 26px var(--neon-magenta-glow);
+    .theme-text-primary {
+      color: var(--primary-light);
+      text-shadow: 0 0 12px var(--primary-glow), 0 0 24px var(--primary-glow);
+    }
+
+    .theme-text-secondary {
+      color: var(--secondary-light);
+      text-shadow: 0 0 12px var(--secondary-glow), 0 0 24px var(--secondary-glow);
     }
 
     .active-pill-x {
-      border-color: rgba(0, 243, 255, 0.9) !important;
-      background: linear-gradient(145deg, rgba(0, 243, 255, 0.25), rgba(14, 116, 144, 0.35)) !important;
-      box-shadow: 0 0 24px rgba(0, 243, 255, 0.4), inset 0 0 14px rgba(0, 243, 255, 0.25) !important;
+      border-color: var(--primary) !important;
+      background: linear-gradient(145deg, var(--board-grad-1), rgba(0, 0, 0, 0.35)) !important;
+      box-shadow: 0 0 24px var(--primary-glow), inset 0 0 14px var(--primary-glow) !important;
       transform: scale(1.03);
     }
 
     .active-pill-o {
-      border-color: rgba(255, 30, 138, 0.9) !important;
-      background: linear-gradient(145deg, rgba(255, 30, 138, 0.25), rgba(157, 23, 77, 0.35)) !important;
-      box-shadow: 0 0 24px rgba(255, 30, 138, 0.4), inset 0 0 14px rgba(255, 30, 138, 0.25) !important;
+      border-color: var(--secondary) !important;
+      background: linear-gradient(145deg, var(--board-grad-2), rgba(0, 0, 0, 0.35)) !important;
+      box-shadow: 0 0 24px var(--secondary-glow), inset 0 0 14px var(--secondary-glow) !important;
       transform: scale(1.03);
     }
 
+    .theme-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .theme-swatch:hover {
+      transform: scale(1.15);
+    }
+
+    .theme-swatch.active {
+      transform: scale(1.2);
+      border-color: #ffffff;
+      box-shadow: 0 0 14px #ffffff;
+    }
+
     /* ==========================================================================
-       5. REALISTIC LUMINOUS 3D GLASS BOARD (ADAPTIVE TO ALL VIEWPORTS)
+       5. REALISTIC SHADED 3D GLASS BOARD (ADAPTIVE TO ALL VIEWPORTS)
        ========================================================================== */
     .board-stage {
       perspective: 1150px;
-      width: min(82vw, 44dvh, 390px);
-      height: min(82vw, 44dvh, 390px);
+      width: min(82vw, 43dvh, 385px);
+      height: min(82vw, 43dvh, 385px);
       margin: 0 auto;
       position: relative;
       flex-shrink: 0;
     }
 
-    /* Ambient Floor Bounce Glow under the 3D Board */
     .board-stage::after {
       content: '';
       position: absolute;
       inset: 12px;
       border-radius: 30px;
-      background: linear-gradient(135deg, rgba(0, 243, 255, 0.32), rgba(255, 30, 138, 0.32));
-      filter: blur(26px);
+      background: linear-gradient(135deg, var(--primary-glow), var(--secondary-glow));
+      filter: blur(28px);
       z-index: -1;
       transform: translateY(16px) scale(0.96);
     }
@@ -227,24 +287,23 @@
       border-radius: 26px;
       background: linear-gradient(
         145deg,
-        rgba(64, 92, 168, 0.62) 0%,
-        rgba(34, 51, 102, 0.78) 50%,
-        rgba(22, 33, 72, 0.88) 100%
+        var(--board-grad-1) 0%,
+        var(--board-grad-2) 50%,
+        var(--board-grad-3) 100%
       );
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       border: 2px solid rgba(255, 255, 255, 0.34);
       box-shadow:
-        0 9px 0 rgba(18, 28, 64, 0.95),
-        0 11px 0 rgba(0, 243, 255, 0.35),
-        0 24px 48px rgba(3, 7, 22, 0.72),
-        inset 0 2px 3px rgba(255, 255, 255, 0.55),
-        inset 0 -3px 8px rgba(0, 243, 255, 0.25),
-        0 0 34px rgba(0, 243, 255, 0.24),
-        0 0 34px rgba(255, 30, 138, 0.22);
+        0 9px 0 var(--board-slab),
+        0 11px 0 var(--primary-glow),
+        0 24px 48px rgba(3, 2, 12, 0.78),
+        inset 0 2px 3px rgba(255, 255, 255, 0.5),
+        inset 0 -3px 8px var(--primary-glow),
+        0 0 34px var(--primary-glow);
       transform-style: preserve-3d;
       transform: rotateX(12deg) rotateY(0deg);
-      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, background 0.4s ease;
     }
 
     .board-3d.victory-pulse-x {
@@ -256,16 +315,15 @@
     }
 
     @keyframes boardPulseX {
-      from { box-shadow: 0 9px 0 rgba(18, 28, 64, 0.95), 0 24px 48px rgba(3, 7, 22, 0.72), 0 0 30px rgba(0, 243, 255, 0.45); }
-      to   { box-shadow: 0 9px 0 rgba(18, 28, 64, 0.95), 0 24px 60px rgba(3, 7, 22, 0.78), 0 0 65px rgba(0, 243, 255, 0.95); }
+      from { box-shadow: 0 9px 0 var(--board-slab), 0 24px 48px rgba(3, 2, 12, 0.75), 0 0 28px var(--primary-glow); }
+      to   { box-shadow: 0 9px 0 var(--board-slab), 0 24px 60px rgba(3, 2, 12, 0.85), 0 0 65px var(--primary); }
     }
 
     @keyframes boardPulseO {
-      from { box-shadow: 0 9px 0 rgba(18, 28, 64, 0.95), 0 24px 48px rgba(3, 7, 22, 0.72), 0 0 30px rgba(255, 30, 138, 0.45); }
-      to   { box-shadow: 0 9px 0 rgba(18, 28, 64, 0.95), 0 24px 60px rgba(3, 7, 22, 0.78), 0 0 65px rgba(255, 30, 138, 0.95); }
+      from { box-shadow: 0 9px 0 var(--board-slab), 0 24px 48px rgba(3, 2, 12, 0.75), 0 0 28px var(--secondary-glow); }
+      to   { box-shadow: 0 9px 0 var(--board-slab), 0 24px 60px rgba(3, 2, 12, 0.85), 0 0 65px var(--secondary); }
     }
 
-    /* Individual 3D Glass Tile with Specular Top Sheen */
     .tile-3d {
       position: relative;
       width: 100%;
@@ -273,16 +331,16 @@
       border-radius: 18px;
       background: linear-gradient(
         150deg,
-        rgba(255, 255, 255, 0.24) 0%,
-        rgba(96, 130, 214, 0.34) 48%,
-        rgba(38, 56, 114, 0.62) 100%
+        var(--tile-grad-1) 0%,
+        var(--tile-grad-2) 48%,
+        var(--tile-grad-3) 100%
       );
-      border: 1.5px solid rgba(255, 255, 255, 0.32);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
       box-shadow:
-        0 5px 0 rgba(17, 26, 62, 0.85),
-        0 10px 18px rgba(4, 9, 28, 0.45),
-        inset 0 2px 3px rgba(255, 255, 255, 0.5),
-        inset 0 -2px 6px rgba(15, 23, 42, 0.35);
+        0 5px 0 var(--board-slab),
+        0 10px 18px rgba(4, 2, 14, 0.5),
+        inset 0 2px 3px rgba(255, 255, 255, 0.48),
+        inset 0 -2px 6px rgba(10, 5, 20, 0.38);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -308,15 +366,15 @@
       transform: translateZ(24px) scale(1.04);
       background: linear-gradient(
         150deg,
-        rgba(255, 255, 255, 0.35) 0%,
-        rgba(120, 165, 245, 0.48) 50%,
-        rgba(48, 72, 145, 0.72) 100%
+        var(--tile-hover-1) 0%,
+        var(--tile-hover-2) 50%,
+        var(--tile-hover-3) 100%
       );
-      border-color: rgba(255, 255, 255, 0.65);
+      border-color: rgba(255, 255, 255, 0.7);
       box-shadow:
-        0 7px 0 rgba(17, 26, 62, 0.85),
-        0 16px 26px rgba(4, 9, 28, 0.55),
-        0 0 22px rgba(0, 243, 255, 0.38),
+        0 7px 0 var(--board-slab),
+        0 16px 26px rgba(4, 2, 14, 0.6),
+        0 0 22px var(--primary-glow),
         inset 0 2px 4px rgba(255, 255, 255, 0.65);
     }
 
@@ -325,20 +383,20 @@
     }
 
     .tile-3d.win-tile-x {
-      background: linear-gradient(145deg, rgba(0, 243, 255, 0.42), rgba(14, 116, 144, 0.65));
+      background: linear-gradient(145deg, var(--primary-glow), var(--board-grad-2));
       border-color: #ffffff;
-      box-shadow: 0 0 34px rgba(0, 243, 255, 0.75), inset 0 0 20px rgba(255, 255, 255, 0.45);
+      box-shadow: 0 0 34px var(--primary), inset 0 0 20px rgba(255, 255, 255, 0.45);
       transform: translateZ(30px) scale(1.05);
     }
 
     .tile-3d.win-tile-o {
-      background: linear-gradient(145deg, rgba(255, 30, 138, 0.42), rgba(157, 23, 77, 0.65));
+      background: linear-gradient(145deg, var(--secondary-glow), var(--board-grad-2));
       border-color: #ffffff;
-      box-shadow: 0 0 34px rgba(255, 30, 138, 0.75), inset 0 0 20px rgba(255, 255, 255, 0.45);
+      box-shadow: 0 0 34px var(--secondary), inset 0 0 20px rgba(255, 255, 255, 0.45);
       transform: translateZ(30px) scale(1.05);
     }
 
-    /* Deep 3D Extruded SVG Pieces with Realistic Cast Shadow */
+    /* Deep 3D Extruded SVG Pieces */
     .token-svg {
       width: 66%;
       height: 66%;
@@ -353,7 +411,7 @@
     }
 
     .token-shadow-stroke {
-      stroke: rgba(4, 8, 24, 0.65);
+      stroke: rgba(4, 2, 14, 0.68);
       stroke-width: 13;
       stroke-linecap: round;
       fill: none;
@@ -361,31 +419,31 @@
     }
 
     .token-x-depth {
-      stroke: #0284c7;
+      stroke: var(--primary-depth);
       stroke-width: 12;
       stroke-linecap: round;
       transform: translate(1.5px, 3px);
     }
 
     .token-x-stroke {
-      stroke: #67f7ff;
+      stroke: var(--primary-light);
       stroke-width: 11;
       stroke-linecap: round;
-      filter: drop-shadow(0 0 8px var(--neon-cyan)) drop-shadow(0 0 18px var(--neon-cyan));
+      filter: drop-shadow(0 0 8px var(--primary)) drop-shadow(0 0 18px var(--primary));
     }
 
     .token-o-depth {
-      stroke: #be185d;
+      stroke: var(--secondary-depth);
       stroke-width: 12;
       fill: none;
       transform: translate(1.5px, 3px);
     }
 
     .token-o-stroke {
-      stroke: #ff5ca8;
+      stroke: var(--secondary-light);
       stroke-width: 11;
       fill: none;
-      filter: drop-shadow(0 0 8px var(--neon-magenta)) drop-shadow(0 0 18px var(--neon-magenta));
+      filter: drop-shadow(0 0 8px var(--secondary)) drop-shadow(0 0 18px var(--secondary));
     }
 
     .strike-laser {
@@ -401,12 +459,12 @@
 
     .strike-laser.cyan {
       background: #ffffff;
-      box-shadow: 0 0 12px #fff, 0 0 24px var(--neon-cyan), 0 0 46px var(--neon-cyan);
+      box-shadow: 0 0 12px #fff, 0 0 24px var(--primary), 0 0 46px var(--primary);
     }
 
     .strike-laser.magenta {
       background: #ffffff;
-      box-shadow: 0 0 12px #fff, 0 0 24px var(--neon-magenta), 0 0 46px var(--neon-magenta);
+      box-shadow: 0 0 12px #fff, 0 0 24px var(--secondary), 0 0 46px var(--secondary);
     }
 
     /* ==========================================================================
@@ -416,13 +474,13 @@
       position: absolute;
       inset: 0;
       border-radius: 9999px;
-      border: 2px solid var(--neon-cyan);
+      border: 2px solid var(--primary);
       animation: radarPing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
     }
 
     .radar-ring:nth-child(2) {
       animation-delay: 0.65s;
-      border-color: var(--neon-magenta);
+      border-color: var(--secondary);
     }
 
     @keyframes radarPing {
@@ -453,7 +511,7 @@
       width: 4px;
     }
     .chat-scroll::-webkit-scrollbar-thumb {
-      background: rgba(0, 243, 255, 0.4);
+      background: var(--primary-glow);
       border-radius: 999px;
     }
 
@@ -466,12 +524,12 @@
 </head>
 <body class="flex flex-col justify-between h-full w-full relative">
 
-  <!-- Luminous Studio Cyberpunk Background -->
+  <!-- Shaded Studio Ambient Background -->
   <div class="studio-bg">
     <div class="studio-grid"></div>
-    <div class="orb orb-cyan"></div>
-    <div class="orb orb-magenta"></div>
-    <div class="orb orb-center"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
   </div>
 
   <!-- Full-Screen Celebration Confetti & Sad Rain Canvas -->
@@ -482,26 +540,28 @@
        ======================================================================== -->
   <div id="game-screen" class="hidden relative z-20 flex-col justify-between h-full max-h-full w-full max-w-lg mx-auto px-3 py-2 sm:py-3 overflow-hidden">
 
-    <!-- Compact Top Header: Menu Button + 3D "TIC TAC TOE" + Chat Button -->
+    <!-- Compact Top Header: Menu + 3D Title + Live Theme Swatches + Chat -->
     <header class="flex flex-col items-center gap-1.5 sm:gap-2 shrink-0">
-      <div class="w-full flex items-center justify-between">
+      <div class="w-full flex items-center justify-between gap-1.5">
         <!-- Back to Lobby -->
         <button onclick="UI.showEntryScreen()" title="Menu"
-          class="btn-neon glass-panel w-9 h-9 rounded-xl flex items-center justify-center text-sm text-white hover:text-cyan-300 border border-white/25">
+          class="btn-neon glass-panel w-9 h-9 rounded-xl flex items-center justify-center text-sm text-white border border-white/25 shrink-0">
           ☰
         </button>
 
         <!-- Compact 3D Extruded Neon Title -->
         <div class="title-3d-wrap text-center">
-          <h1 class="title-3d-neon text-lg sm:text-2xl uppercase">TIC TAC TOE</h1>
+          <h1 class="title-3d-neon text-base sm:text-xl uppercase">TIC TAC TOE</h1>
         </div>
 
-        <!-- Right Floating Chat Button (Visible in Online Mode) -->
-        <div class="w-9 h-9 flex items-center justify-end">
+        <!-- Right Controls: Theme Palette Picker + Chat Button -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div id="game-theme-bar" class="glass-panel px-2 py-1.5 rounded-xl flex items-center gap-1.5 border border-white/20"></div>
+
           <button id="btn-chat-toggle" onclick="ChatManager.toggleDrawer()" title="Chat"
-            class="hidden btn-neon relative glass-panel w-9 h-9 rounded-xl flex items-center justify-center text-xs text-pink-200 border border-pink-400/50 shadow-[0_0_14px_rgba(255,30,138,0.3)]">
+            class="hidden btn-neon relative glass-panel w-9 h-9 rounded-xl flex items-center justify-center text-xs text-white border border-white/30">
             💬
-            <span id="chat-unread-badge" class="hidden absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-pink-500 text-white text-[10px] font-bold flex items-center justify-center shadow-[0_0_8px_#ff1e8a]">
+            <span id="chat-unread-badge" class="hidden absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-[0_0_8px_#f43f5e]">
               0
             </span>
           </button>
@@ -510,39 +570,40 @@
 
       <!-- Clean Scoreboard (No 'X' or 'O' prefix labels) -->
       <div class="w-full glass-panel rounded-2xl p-1.5 sm:p-2 grid grid-cols-3 gap-2 text-center">
-        <div id="pill-x" class="rounded-xl py-1 px-2 bg-cyan-950/35 border border-cyan-400/40 transition-all duration-300">
-          <div class="text-[11px] sm:text-xs font-bold tracking-wide text-cyan-200 truncate">
+        <div id="pill-x" class="rounded-xl py-1 px-2 bg-black/30 border border-white/20 transition-all duration-300">
+          <div class="text-[11px] sm:text-xs font-bold tracking-wide text-white/90 truncate">
             <span id="name-x-display">Player 1</span>
           </div>
-          <div id="score-x" class="font-display text-lg sm:text-2xl font-black neon-text-cyan leading-tight">0</div>
+          <div id="score-x" class="font-display text-lg sm:text-2xl font-black theme-text-primary leading-tight">0</div>
         </div>
 
-        <div class="rounded-xl py-1 px-2 bg-slate-900/45 border border-white/15 flex flex-col justify-center">
+        <div class="rounded-xl py-1 px-2 bg-black/35 border border-white/15 flex flex-col justify-center">
           <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-300">Draws</div>
           <div id="score-draw" class="font-display text-base sm:text-xl font-bold text-white leading-tight">0</div>
           <div id="streak-badge" class="text-[9px] font-semibold text-amber-300 mt-0.5">🔥 0</div>
         </div>
 
-        <div id="pill-o" class="rounded-xl py-1 px-2 bg-pink-950/35 border border-pink-400/40 transition-all duration-300">
-          <div class="text-[11px] sm:text-xs font-bold tracking-wide text-pink-200 truncate">
+        <div id="pill-o" class="rounded-xl py-1 px-2 bg-black/30 border border-white/20 transition-all duration-300">
+          <div class="text-[11px] sm:text-xs font-bold tracking-wide text-white/90 truncate">
             <span id="name-o-display">AI</span>
           </div>
-          <div id="score-o" class="font-display text-lg sm:text-2xl font-black neon-text-magenta leading-tight">0</div>
+          <div id="score-o" class="font-display text-lg sm:text-2xl font-black theme-text-secondary leading-tight">0</div>
         </div>
       </div>
     </header>
 
-    <!-- Center Arena: Clean Turn Banner + Realistic 3D Luminous Glass Board -->
+    <!-- Center Arena: Clean Turn Banner + Realistic 3D Shaded Glass Board -->
     <main class="flex-1 min-h-0 flex flex-col items-center justify-center gap-2.5 sm:gap-3.5 my-1">
       <div id="turn-banner"
-        class="px-5 py-1 sm:py-1.5 rounded-full glass-panel border-2 border-cyan-400/80 text-xs sm:text-sm font-display font-extrabold tracking-widest text-cyan-200 shadow-[0_0_24px_rgba(0,243,255,0.35)] transition-all duration-300 flex items-center gap-2 shrink-0">
-        <span id="turn-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+        class="px-5 py-1 sm:py-1.5 rounded-full glass-panel border-2 text-xs sm:text-sm font-display font-extrabold tracking-widest text-white transition-all duration-300 flex items-center gap-2 shrink-0"
+        style="border-color: var(--primary); box-shadow: 0 0 22px var(--primary-glow);">
+        <span id="turn-dot" class="w-2.5 h-2.5 rounded-full animate-ping" style="background: var(--primary);"></span>
         <span id="turn-text">PLAYER 1'S TURN</span>
       </div>
 
       <section class="board-stage" id="board-stage">
         <div class="board-3d" id="board-3d">
-          <!-- 9 Luminous 3D Tiles injected by JS -->
+          <!-- 9 Shaded 3D Tiles injected by JS -->
           <div id="strike-laser" class="strike-laser cyan"></div>
         </div>
       </section>
@@ -551,39 +612,46 @@
     <!-- Minimal Bottom Bar -->
     <footer class="flex items-center justify-center gap-3 pb-1 shrink-0">
       <button onclick="Game.requestNewRound()"
-        class="btn-neon glass-panel px-5 py-2 rounded-xl border border-white/25 hover:border-cyan-400/60 text-xs font-display font-bold text-white tracking-wider">
+        class="btn-neon glass-panel px-5 py-2 rounded-xl border border-white/25 text-xs font-display font-bold text-white tracking-wider">
         ⚡ NEW ROUND
       </button>
       <button onclick="Game.resetScores()"
-        class="btn-neon glass-panel px-4 py-2 rounded-xl border border-white/15 hover:border-rose-400/50 text-xs font-semibold text-slate-200 hover:text-rose-300">
+        class="btn-neon glass-panel px-4 py-2 rounded-xl border border-white/15 text-xs font-semibold text-slate-200 hover:text-white">
         ↺ Reset
       </button>
     </footer>
   </div>
 
   <!-- ========================================================================
-       2. LOBBY / ENTRY SCREEN (WITH ARCADE SYNTHWAVE BACKGROUND MUSIC)
+       2. LOBBY / ENTRY SCREEN (PREMIUM THEME BAR + ARCADE SYNTHWAVE BGM)
        ======================================================================== -->
   <div id="entry-screen" class="relative z-30 flex flex-col items-center justify-center h-full max-h-full w-full px-4 py-3 overflow-hidden">
-    <!-- Top Floating Lobby Music Toggle -->
-    <button id="btn-music-entry" onclick="SoundEngine.toggleMusic()" title="Lobby Music"
-      class="btn-neon fixed top-3 right-3 sm:top-4 sm:right-4 glass-panel px-3.5 h-9 rounded-xl flex items-center gap-1.5 text-xs font-semibold text-cyan-300 border border-cyan-400/45 shadow-[0_0_14px_rgba(0,243,255,0.25)]">
-      <span id="music-icon">🔊</span>
-      <span id="music-label">BGM ON</span>
-    </button>
+    <!-- Top Floating Premium Theme Switcher + BGM Toggle -->
+    <div class="fixed top-3 left-3 right-3 sm:top-4 sm:left-5 sm:right-5 flex items-center justify-between gap-2 z-40">
+      <div class="glass-panel px-2.5 py-1.5 rounded-2xl flex items-center gap-2 border border-white/20">
+        <span class="hidden sm:inline text-[10px] font-display font-bold uppercase tracking-wider text-white/75 pl-1">Theme</span>
+        <div id="entry-theme-bar" class="flex items-center gap-1.5"></div>
+      </div>
+
+      <button id="btn-music-entry" onclick="SoundEngine.toggleMusic()" title="Lobby Music"
+        class="btn-neon glass-panel px-3.5 h-9 rounded-2xl flex items-center gap-1.5 text-xs font-semibold text-white border border-white/25">
+        <span id="music-icon">🔊</span>
+        <span id="music-label">BGM ON</span>
+      </button>
+    </div>
 
     <!-- Prominent 3D Extruded Neon "TIC TAC TOE" Title -->
     <div class="title-3d-wrap mb-4 sm:mb-7 text-center shrink-0">
       <h1 class="title-3d-neon text-[clamp(2rem,7vw,3.75rem)] uppercase">TIC TAC TOE</h1>
     </div>
 
-    <!-- Sleek, Luminous Mode Card -->
-    <div class="glass-panel w-full max-w-sm rounded-3xl p-4 sm:p-5 border border-white/25 shadow-[0_0_55px_rgba(0,243,255,0.22)] space-y-3.5">
+    <!-- Sleek, Shaded Mode Card -->
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-4 sm:p-5 border border-white/25 space-y-3.5">
 
       <!-- Mode Pills -->
-      <div class="p-1 rounded-2xl bg-slate-950/60 border border-white/15 grid grid-cols-3 gap-1 text-xs font-semibold">
+      <div class="p-1 rounded-2xl bg-black/45 border border-white/15 grid grid-cols-3 gap-1 text-xs font-semibold">
         <button id="tab-ai" onclick="UI.selectTab('ai')"
-          class="py-2 sm:py-2.5 rounded-xl transition-all bg-cyan-500/25 text-cyan-200 border border-cyan-400/55">
+          class="py-2 sm:py-2.5 rounded-xl transition-all bg-white/20 text-white border border-white/40">
           Vs AI
         </button>
         <button id="tab-local" onclick="UI.selectTab('local')"
@@ -599,19 +667,19 @@
       <!-- PANEL 1: VS AI -->
       <div id="panel-ai" class="space-y-3">
         <input id="ai-player-name" type="text" maxlength="14" value="Player 1" placeholder="Player 1"
-          class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm text-white text-center focus:outline-none focus:border-cyan-400" />
+          class="w-full bg-black/45 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm text-white text-center focus:outline-none focus:border-white/60" />
 
         <div class="grid grid-cols-3 gap-2 text-xs font-semibold">
           <button onclick="Game.setDifficulty('easy')" id="diff-easy"
             class="py-2 rounded-xl bg-white/10 text-slate-200 border border-white/15 hover:bg-white/15 transition">Easy</button>
           <button onclick="Game.setDifficulty('medium')" id="diff-medium"
-            class="py-2 rounded-xl bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 transition">Medium</button>
+            class="py-2 rounded-xl bg-white/25 text-white border border-white/50 transition">Medium</button>
           <button onclick="Game.setDifficulty('hard')" id="diff-hard"
             class="py-2 rounded-xl bg-white/10 text-slate-200 border border-white/15 hover:bg-white/15 transition">Hard</button>
         </div>
 
         <button onclick="Game.launchAiMatch()"
-          class="btn-neon w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-display font-black text-sm tracking-widest shadow-[0_0_25px_rgba(0,243,255,0.45)]">
+          class="btn-neon primary-gradient-btn w-full py-3 rounded-2xl font-display font-black text-sm tracking-widest">
           PLAY
         </button>
       </div>
@@ -620,13 +688,13 @@
       <div id="panel-local" class="hidden space-y-3">
         <div class="grid grid-cols-2 gap-2">
           <input id="local-name-x" type="text" maxlength="12" value="Player 1" placeholder="Player 1"
-            class="w-full bg-slate-900/70 border border-cyan-400/45 rounded-xl px-3 py-2.5 text-sm text-cyan-100 text-center focus:outline-none focus:border-cyan-400" />
+            class="w-full bg-black/45 border border-white/25 rounded-xl px-3 py-2.5 text-sm text-white text-center focus:outline-none focus:border-white/60" />
           <input id="local-name-o" type="text" maxlength="12" value="Player 2" placeholder="Player 2"
-            class="w-full bg-slate-900/70 border border-pink-400/45 rounded-xl px-3 py-2.5 text-sm text-pink-100 text-center focus:outline-none focus:border-pink-400" />
+            class="w-full bg-black/45 border border-white/25 rounded-xl px-3 py-2.5 text-sm text-white text-center focus:outline-none focus:border-white/60" />
         </div>
 
         <button onclick="Game.launchLocalMatch()"
-          class="btn-neon w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-pink-500 text-slate-950 font-display font-black text-sm tracking-widest shadow-[0_0_25px_rgba(255,30,138,0.4)]">
+          class="btn-neon primary-gradient-btn w-full py-3 rounded-2xl font-display font-black text-sm tracking-widest">
           PLAY
         </button>
       </div>
@@ -634,18 +702,18 @@
       <!-- PANEL 3: ONLINE MULTIPLAYER -->
       <div id="panel-online" class="hidden space-y-3">
         <input id="online-player-name" type="text" maxlength="14" value="Player 1" placeholder="Your Name"
-          class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm text-white text-center focus:outline-none focus:border-cyan-400" />
+          class="w-full bg-black/45 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm text-white text-center focus:outline-none focus:border-white/60" />
 
         <button onclick="OnlineManager.hostRoom()"
-          class="btn-neon w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-display font-black text-xs sm:text-sm tracking-wider shadow-[0_0_25px_rgba(0,243,255,0.45)]">
+          class="btn-neon primary-gradient-btn w-full py-3 rounded-2xl font-display font-black text-xs sm:text-sm tracking-wider">
           INVITE FRIEND
         </button>
 
         <div class="flex gap-2">
           <input id="input-room-code" type="text" maxlength="6" placeholder="ROOM CODE"
-            class="w-full uppercase bg-slate-900/75 border border-pink-400/45 rounded-xl px-3 py-2.5 text-white font-display text-sm text-center tracking-widest focus:outline-none focus:border-pink-400" />
+            class="w-full uppercase bg-black/50 border border-white/25 rounded-xl px-3 py-2.5 text-white font-display text-sm text-center tracking-widest focus:outline-none focus:border-white/65" />
           <button onclick="OnlineManager.joinFromInput()"
-            class="btn-neon px-5 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-400 text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_18px_rgba(255,30,138,0.45)]">
+            class="btn-neon px-5 py-2.5 rounded-xl bg-white text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_18px_rgba(255,255,255,0.4)]">
             JOIN
           </button>
         </div>
@@ -660,27 +728,29 @@
   </div>
 
   <!-- ========================================================================
-       3. WAITING / CONNECTING MODAL (REAL-TIME STATUS + INSTANT PLAY NOW BUTTON)
+       3. WAITING / CONNECTING MODAL (DUAL GLOBAL RELAY + INSTANT SYNC)
        ======================================================================== -->
-  <div id="waiting-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xl transition-opacity duration-300">
-    <div class="glass-panel max-w-sm w-full rounded-3xl p-5 sm:p-6 text-center border-2 border-cyan-400/65 shadow-[0_0_60px_rgba(0,243,255,0.35)] space-y-3.5">
+  <div id="waiting-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-xl transition-opacity duration-300">
+    <div class="glass-panel max-w-sm w-full rounded-3xl p-5 sm:p-6 text-center border-2 border-white/30 space-y-3.5">
       <div class="relative w-16 h-16 sm:w-20 sm:h-20 mx-auto flex items-center justify-center">
         <div class="radar-ring"></div>
         <div class="radar-ring"></div>
-        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-cyan-500/25 border border-cyan-400 flex items-center justify-center text-xl shadow-[0_0_20px_rgba(0,243,255,0.5)]">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/15 border border-white/40 flex items-center justify-center text-xl">
           📡
         </div>
       </div>
 
-      <h2 id="waiting-headline" class="font-display text-base sm:text-xl font-black neon-text-cyan tracking-wider uppercase">
+      <h2 id="waiting-headline" class="font-display text-base sm:text-xl font-black theme-text-primary tracking-wider uppercase">
         WAITING FOR FRIEND...
       </h2>
 
-      <p id="waiting-substatus" class="text-xs font-semibold text-slate-300">
-        Connecting to relay...
-      </p>
+      <!-- Live Global Relay Health Pill -->
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-white/15 text-[11px] font-semibold text-slate-200">
+        <span id="relay-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="waiting-substatus">Connecting Global Relay...</span>
+      </div>
 
-      <!-- Instant Start Button (Appears immediately once peer handshake succeeds) -->
+      <!-- Instant Start Button (Triggers immediately once friend is detected) -->
       <button id="btn-instant-start" onclick="OnlineManager.forceEnterMatch()"
         class="hidden btn-neon w-full py-3 rounded-xl bg-emerald-400 text-slate-950 font-display font-black text-sm tracking-widest shadow-[0_0_28px_rgba(52,211,153,0.75)] animate-pulse">
         ⚡ PLAY NOW
@@ -689,10 +759,10 @@
       <div id="waiting-host-controls" class="space-y-3">
         <!-- Clickable Room Code Box with Instant Copy Feedback -->
         <button type="button" onclick="OnlineManager.copyRoomCode()" title="Click to copy Room Code"
-          class="w-full group bg-slate-950/75 hover:bg-slate-900/90 border border-white/20 hover:border-cyan-400/60 rounded-2xl py-2.5 px-4 flex items-center justify-between transition">
+          class="w-full group bg-black/55 hover:bg-black/70 border border-white/25 rounded-2xl py-2.5 px-4 flex items-center justify-between transition">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">ROOM CODE</span>
           <span id="waiting-room-code" class="font-display text-xl sm:text-2xl font-black tracking-[0.22em] text-white">-----</span>
-          <span id="copy-code-badge" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/10 text-cyan-300 transition">
+          <span id="copy-code-badge" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/15 text-white transition">
             COPY
           </span>
         </button>
@@ -700,7 +770,7 @@
         <!-- Invite Link Copy & Share Buttons -->
         <div class="flex gap-2">
           <button id="btn-copy-link" onclick="OnlineManager.copyInviteLink()"
-            class="btn-neon flex-1 py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(0,243,255,0.45)] transition-all">
+            class="btn-neon primary-gradient-btn flex-1 py-3 rounded-xl font-display font-extrabold text-xs tracking-wider transition-all">
             📋 COPY INVITE LINK
           </button>
           <button onclick="OnlineManager.shareInviteLink()" title="Share Link"
@@ -720,31 +790,31 @@
   <!-- ========================================================================
        4. REAL-TIME IN-GAME CHAT DRAWER (ONLINE MULTIPLAYER)
        ======================================================================== -->
-  <div id="chat-drawer" class="fixed bottom-3 right-3 left-3 sm:left-auto sm:w-80 z-40 hidden flex-col glass-panel rounded-2xl border border-pink-400/50 shadow-[0_15px_50px_rgba(0,0,0,0.8),0_0_25px_rgba(255,30,138,0.25)] overflow-hidden">
-    <div class="px-3.5 py-2.5 bg-slate-950/80 border-b border-white/15 flex items-center justify-between">
+  <div id="chat-drawer" class="fixed bottom-3 right-3 left-3 sm:left-auto sm:w-80 z-40 hidden flex-col glass-panel rounded-2xl border border-white/30 shadow-[0_15px_50px_rgba(0,0,0,0.85)] overflow-hidden">
+    <div class="px-3.5 py-2.5 bg-black/60 border-b border-white/15 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
-        <span class="font-display text-xs font-bold text-pink-300 tracking-wider">CHAT</span>
+        <span class="font-display text-xs font-bold text-white tracking-wider">CHAT</span>
       </div>
       <button onclick="ChatManager.toggleDrawer(false)" class="text-slate-300 hover:text-white text-xs px-2 py-0.5 rounded-lg bg-white/10">
         ✕
       </button>
     </div>
 
-    <div id="chat-messages" class="chat-scroll h-44 overflow-y-auto p-3 space-y-2 text-xs bg-slate-950/45"></div>
+    <div id="chat-messages" class="chat-scroll h-44 overflow-y-auto p-3 space-y-2 text-xs bg-black/35"></div>
 
-    <div class="px-2.5 py-1.5 bg-slate-900/80 border-t border-white/15 flex items-center justify-between gap-1">
+    <div class="px-2.5 py-1.5 bg-black/55 border-t border-white/15 flex items-center justify-between gap-1">
       <button onclick="ChatManager.sendQuickEmoji('👋 GG')" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px]">👋 GG</button>
       <button onclick="ChatManager.sendQuickEmoji('🔥 Nice')" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px]">🔥 Nice</button>
       <button onclick="ChatManager.sendQuickEmoji('😂 Haha')" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px]">😂 Haha</button>
       <button onclick="ChatManager.sendQuickEmoji('⚡ Rematch')" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px]">⚡ Rematch</button>
     </div>
 
-    <form onsubmit="ChatManager.handleSendForm(event)" class="p-2 bg-slate-950/90 border-t border-white/15 flex gap-1.5">
+    <form onsubmit="ChatManager.handleSendForm(event)" class="p-2 bg-black/70 border-t border-white/15 flex gap-1.5">
       <input id="chat-input" type="text" maxlength="140" autocomplete="off" placeholder="Message..."
-        class="flex-1 bg-slate-900 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        class="flex-1 bg-black/50 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/60" />
       <button type="submit"
-        class="btn-neon px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-pink-500 text-slate-950 font-display font-extrabold text-xs">
+        class="btn-neon primary-gradient-btn px-3 py-1.5 rounded-xl font-display font-extrabold text-xs">
         ➤
       </button>
     </form>
@@ -753,19 +823,19 @@
   <!-- ========================================================================
        5. VICTORY CELEBRATION / SAD DEFEAT / DRAW MODAL
        ======================================================================== -->
-  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md transition-opacity duration-300">
-    <div id="victory-card" class="glass-panel max-w-sm w-full rounded-3xl p-6 text-center border-2 border-cyan-400/65 shadow-[0_0_50px_rgba(0,243,255,0.35)] transition-all">
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity duration-300">
+    <div id="victory-card" class="glass-panel max-w-sm w-full rounded-3xl p-6 text-center border-2 border-white/30 transition-all">
       <div id="victory-emoji" class="text-5xl mb-2 animate-bounce">🏆</div>
-      <h2 id="victory-title" class="font-display text-2xl sm:text-3xl font-black neon-text-cyan tracking-wider uppercase">
+      <h2 id="victory-title" class="font-display text-2xl sm:text-3xl font-black theme-text-primary tracking-wider uppercase">
         YOU WIN!
       </h2>
       <p id="victory-subtitle" class="text-xs sm:text-sm text-slate-200 mt-1.5"></p>
 
       <!-- Clean Score Summary (No 'X' or 'O' labels) -->
-      <div class="mt-4 py-2.5 px-4 rounded-2xl bg-slate-900/70 border border-white/15 flex justify-around text-xs">
+      <div class="mt-4 py-2.5 px-4 rounded-2xl bg-black/45 border border-white/15 flex justify-around text-xs">
         <div>
           <span id="modal-label-x" class="text-slate-300 block truncate max-w-[75px]">Player 1</span>
-          <span id="modal-score-x" class="font-display font-bold text-base text-cyan-300">0</span>
+          <span id="modal-score-x" class="font-display font-bold text-base theme-text-primary">0</span>
         </div>
         <div class="border-x border-white/15 px-4">
           <span class="text-slate-300 block">Draws</span>
@@ -773,7 +843,7 @@
         </div>
         <div>
           <span id="modal-label-o" class="text-slate-300 block truncate max-w-[75px]">AI</span>
-          <span id="modal-score-o" class="font-display font-bold text-base text-pink-400">0</span>
+          <span id="modal-score-o" class="font-display font-bold text-base theme-text-secondary">0</span>
         </div>
       </div>
 
@@ -783,7 +853,7 @@
           Board
         </button>
         <button onclick="Game.requestNewRound()"
-          class="btn-neon flex-1 py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-pink-500 text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(0,243,255,0.4)]">
+          class="btn-neon primary-gradient-btn flex-1 py-3 rounded-xl font-display font-extrabold text-xs tracking-wider">
           PLAY AGAIN ⚡
         </button>
       </div>
@@ -792,13 +862,262 @@
 
   <!-- Non-Intrusive Toast Notification -->
   <div id="toast-box"
-    class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 px-4 py-2 rounded-full glass-panel border border-cyan-400/60 text-xs font-semibold text-cyan-100 shadow-[0_0_22px_rgba(0,243,255,0.35)] whitespace-nowrap">
+    class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 px-4 py-2 rounded-full glass-panel border border-white/35 text-xs font-semibold text-white whitespace-nowrap">
   </div>
 
   <!-- ========================================================================
-       JAVASCRIPT ENGINE: ARCADE BGM, TAP SFX, VFX, CHAT, MQTT MULTIPLAYER & GAME
+       JAVASCRIPT ENGINE: THEME SWITCHER, AUDIO, VFX, DUAL-RELAY MQTT & GAME
        ======================================================================== -->
   <script>
+    /**
+     * ========================================================================
+     * MODULE 0: PREMIUM THEME ENGINE (DEFAULT: SHADED CRIMSON RED)
+     * ========================================================================
+     */
+    const ThemeManager = (() => {
+      const THEMES = {
+        crimson: {
+          name: 'Crimson Red',
+          swatch: 'linear-gradient(135deg, #ff2a55, #7f1d1d)',
+          vars: {
+            '--bg-top': '#380914',
+            '--bg-mid': '#1d060d',
+            '--bg-bottom': '#0b0205',
+            '--surface-glass': 'rgba(48, 10, 20, 0.76)',
+            '--border-glass': 'rgba(255, 130, 150, 0.28)',
+            '--board-grad-1': 'rgba(140, 22, 46, 0.72)',
+            '--board-grad-2': 'rgba(76, 11, 26, 0.85)',
+            '--board-grad-3': 'rgba(38, 5, 13, 0.94)',
+            '--board-slab': '#1c040b',
+            '--tile-grad-1': 'rgba(255, 165, 180, 0.25)',
+            '--tile-grad-2': 'rgba(175, 32, 62, 0.38)',
+            '--tile-grad-3': 'rgba(74, 12, 27, 0.72)',
+            '--tile-hover-1': 'rgba(255, 195, 205, 0.36)',
+            '--tile-hover-2': 'rgba(220, 48, 82, 0.52)',
+            '--tile-hover-3': 'rgba(98, 16, 36, 0.82)',
+            '--primary': '#ff2a55',
+            '--primary-light': '#ff859d',
+            '--primary-depth': '#9f1239',
+            '--primary-glow': 'rgba(255, 42, 85, 0.65)',
+            '--secondary': '#fbbf24',
+            '--secondary-light': '#fde68a',
+            '--secondary-depth': '#b45309',
+            '--secondary-glow': 'rgba(251, 191, 36, 0.65)',
+            '--orb-1': '#e11d48',
+            '--orb-2': '#9f1239',
+            '--orb-3': 'rgba(244, 63, 94, 0.38)',
+            '--title-edge-1': '#fda4af',
+            '--title-edge-2': '#f43f5e',
+            '--title-edge-3': '#be123c',
+            '--title-edge-4': '#881337',
+            '--btn-grad': 'linear-gradient(135deg, #ff2a55 0%, #fb7185 50%, #fbbf24 100%)'
+          }
+        },
+        gold: {
+          name: 'Royal Gold',
+          swatch: 'linear-gradient(135deg, #fbbf24, #78350f)',
+          vars: {
+            '--bg-top': '#2e2108',
+            '--bg-mid': '#181104',
+            '--bg-bottom': '#090602',
+            '--surface-glass': 'rgba(40, 29, 10, 0.78)',
+            '--border-glass': 'rgba(253, 224, 71, 0.28)',
+            '--board-grad-1': 'rgba(130, 92, 22, 0.72)',
+            '--board-grad-2': 'rgba(72, 48, 12, 0.85)',
+            '--board-grad-3': 'rgba(34, 22, 6, 0.94)',
+            '--board-slab': '#191003',
+            '--tile-grad-1': 'rgba(254, 240, 138, 0.24)',
+            '--tile-grad-2': 'rgba(161, 110, 26, 0.38)',
+            '--tile-grad-3': 'rgba(68, 45, 10, 0.72)',
+            '--tile-hover-1': 'rgba(254, 240, 138, 0.36)',
+            '--tile-hover-2': 'rgba(202, 138, 4, 0.52)',
+            '--tile-hover-3': 'rgba(92, 62, 14, 0.82)',
+            '--primary': '#fbbf24',
+            '--primary-light': '#fef08a',
+            '--primary-depth': '#b45309',
+            '--primary-glow': 'rgba(251, 191, 36, 0.65)',
+            '--secondary': '#38bdf8',
+            '--secondary-light': '#bae6fd',
+            '--secondary-depth': '#0369a1',
+            '--secondary-glow': 'rgba(56, 189, 248, 0.65)',
+            '--orb-1': '#d97706',
+            '--orb-2': '#92400e',
+            '--orb-3': 'rgba(245, 158, 11, 0.36)',
+            '--title-edge-1': '#fde047',
+            '--title-edge-2': '#eab308',
+            '--title-edge-3': '#ca8a04',
+            '--title-edge-4': '#854d0e',
+            '--btn-grad': 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #fef08a 100%)'
+          }
+        },
+        cyan: {
+          name: 'Cyber Cyan',
+          swatch: 'linear-gradient(135deg, #00f3ff, #1e3a8a)',
+          vars: {
+            '--bg-top': '#162d5e',
+            '--bg-mid': '#0f1b3d',
+            '--bg-bottom': '#070d1f',
+            '--surface-glass': 'rgba(20, 34, 68, 0.76)',
+            '--border-glass': 'rgba(125, 211, 252, 0.28)',
+            '--board-grad-1': 'rgba(42, 78, 156, 0.72)',
+            '--board-grad-2': 'rgba(24, 42, 92, 0.85)',
+            '--board-grad-3': 'rgba(14, 24, 58, 0.94)',
+            '--board-slab': '#0c1534',
+            '--tile-grad-1': 'rgba(186, 230, 253, 0.25)',
+            '--tile-grad-2': 'rgba(56, 112, 204, 0.38)',
+            '--tile-grad-3': 'rgba(24, 44, 96, 0.72)',
+            '--tile-hover-1': 'rgba(224, 242, 254, 0.38)',
+            '--tile-hover-2': 'rgba(14, 165, 233, 0.52)',
+            '--tile-hover-3': 'rgba(30, 58, 138, 0.82)',
+            '--primary': '#00f3ff',
+            '--primary-light': '#7dd3fc',
+            '--primary-depth': '#0284c7',
+            '--primary-glow': 'rgba(0, 243, 255, 0.65)',
+            '--secondary': '#ff2a85',
+            '--secondary-light': '#ff85b8',
+            '--secondary-depth': '#be185d',
+            '--secondary-glow': 'rgba(255, 42, 133, 0.65)',
+            '--orb-1': '#00f3ff',
+            '--orb-2': '#ff2a85',
+            '--orb-3': 'rgba(99, 102, 241, 0.42)',
+            '--title-edge-1': '#67e8f9',
+            '--title-edge-2': '#06b6d4',
+            '--title-edge-3': '#0e7490',
+            '--title-edge-4': '#155e75',
+            '--btn-grad': 'linear-gradient(135deg, #00f3ff 0%, #38bdf8 50%, #ff2a85 100%)'
+          }
+        },
+        violet: {
+          name: 'Neon Violet',
+          swatch: 'linear-gradient(135deg, #c084fc, #4c1d95)',
+          vars: {
+            '--bg-top': '#2a124d',
+            '--bg-mid': '#16092b',
+            '--bg-bottom': '#080312',
+            '--surface-glass': 'rgba(36, 16, 66, 0.76)',
+            '--border-glass': 'rgba(216, 180, 254, 0.28)',
+            '--board-grad-1': 'rgba(98, 42, 168, 0.72)',
+            '--board-grad-2': 'rgba(54, 22, 98, 0.85)',
+            '--board-grad-3': 'rgba(28, 10, 56, 0.94)',
+            '--board-slab': '#14062b',
+            '--tile-grad-1': 'rgba(233, 213, 255, 0.24)',
+            '--tile-grad-2': 'rgba(126, 58, 212, 0.38)',
+            '--tile-grad-3': 'rgba(52, 20, 96, 0.72)',
+            '--tile-hover-1': 'rgba(243, 232, 255, 0.36)',
+            '--tile-hover-2': 'rgba(168, 85, 247, 0.52)',
+            '--tile-hover-3': 'rgba(76, 29, 149, 0.82)',
+            '--primary': '#c084fc',
+            '--primary-light': '#e9d5ff',
+            '--primary-depth': '#7e22ce',
+            '--primary-glow': 'rgba(192, 132, 252, 0.65)',
+            '--secondary': '#f43f5e',
+            '--secondary-light': '#fda4af',
+            '--secondary-depth': '#be123c',
+            '--secondary-glow': 'rgba(244, 63, 94, 0.65)',
+            '--orb-1': '#9333ea',
+            '--orb-2': '#e11d48',
+            '--orb-3': 'rgba(168, 85, 247, 0.38)',
+            '--title-edge-1': '#d8b4fe',
+            '--title-edge-2': '#a855f7',
+            '--title-edge-3': '#7e22ce',
+            '--title-edge-4': '#581c87',
+            '--btn-grad': 'linear-gradient(135deg, #c084fc 0%, #e879f9 50%, #fb7185 100%)'
+          }
+        },
+        emerald: {
+          name: 'Emerald Pulse',
+          swatch: 'linear-gradient(135deg, #10b981, #064e3b)',
+          vars: {
+            '--bg-top': '#083326',
+            '--bg-mid': '#041c15',
+            '--bg-bottom': '#020c09',
+            '--surface-glass': 'rgba(8, 42, 32, 0.78)',
+            '--border-glass': 'rgba(110, 231, 183, 0.28)',
+            '--board-grad-1': 'rgba(16, 112, 82, 0.72)',
+            '--board-grad-2': 'rgba(9, 64, 46, 0.85)',
+            '--board-grad-3': 'rgba(4, 34, 24, 0.94)',
+            '--board-slab': '#021a12',
+            '--tile-grad-1': 'rgba(167, 243, 208, 0.24)',
+            '--tile-grad-2': 'rgba(16, 145, 104, 0.38)',
+            '--tile-grad-3': 'rgba(8, 60, 44, 0.72)',
+            '--tile-hover-1': 'rgba(209, 250, 229, 0.36)',
+            '--tile-hover-2': 'rgba(16, 185, 129, 0.52)',
+            '--tile-hover-3': 'rgba(6, 78, 59, 0.82)',
+            '--primary': '#10b981',
+            '--primary-light': '#6ee7b7',
+            '--primary-depth': '#047857',
+            '--primary-glow': 'rgba(16, 185, 129, 0.65)',
+            '--secondary': '#fbbf24',
+            '--secondary-light': '#fde68a',
+            '--secondary-depth': '#b45309',
+            '--secondary-glow': 'rgba(251, 191, 36, 0.65)',
+            '--orb-1': '#059669',
+            '--orb-2': '#0d9488',
+            '--orb-3': 'rgba(16, 185, 129, 0.36)',
+            '--title-edge-1': '#6ee7b7',
+            '--title-edge-2': '#10b981',
+            '--title-edge-3': '#047857',
+            '--title-edge-4': '#064e3b',
+            '--btn-grad': 'linear-gradient(135deg, #34d399 0%, #10b981 55%, #fde047 100%)'
+          }
+        }
+      };
+
+      let currentTheme = 'crimson';
+
+      function applyTheme(key, announce = false) {
+        const theme = THEMES[key] || THEMES.crimson;
+        currentTheme = key;
+        const root = document.documentElement;
+        Object.entries(theme.vars).forEach(([prop, val]) => {
+          root.style.setProperty(prop, val);
+        });
+        try { localStorage.setItem('ttt3d_theme', key); } catch (_) {}
+
+        document.querySelectorAll('.theme-swatch').forEach((el) => {
+          el.classList.toggle('active', el.dataset.theme === key);
+        });
+
+        if (announce) {
+          SoundEngine.playTick();
+          UI.toast(`🎨 ${theme.name}`);
+        }
+      }
+
+      function renderSwatches(containerId) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = '';
+        Object.entries(THEMES).forEach(([key, cfg]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `theme-swatch ${key === currentTheme ? 'active' : ''}`;
+          btn.dataset.theme = key;
+          btn.title = cfg.name;
+          btn.style.background = cfg.swatch;
+          btn.addEventListener('click', () => applyTheme(key, true));
+          container.appendChild(btn);
+        });
+      }
+
+      function init() {
+        let saved = 'crimson';
+        try { saved = localStorage.getItem('ttt3d_theme') || 'crimson'; } catch (_) {}
+        if (!THEMES[saved]) saved = 'crimson';
+        currentTheme = saved;
+        renderSwatches('entry-theme-bar');
+        renderSwatches('game-theme-bar');
+        applyTheme(saved, false);
+      }
+
+      function getCurrentPalette() {
+        const t = THEMES[currentTheme] || THEMES.crimson;
+        return [t.vars['--primary'], t.vars['--primary-light'], t.vars['--secondary'], '#ffffff'];
+      }
+
+      return { init, applyTheme, getCurrentPalette };
+    })();
+
     /**
      * ========================================================================
      * MODULE 1: PROCEDURAL ARCADE AUDIO ENGINE
@@ -914,20 +1233,15 @@
         bgmEnabled = !bgmEnabled;
         const icon = document.getElementById('music-icon');
         const label = document.getElementById('music-label');
-        const btn = document.getElementById('btn-music-entry');
 
         if (bgmEnabled) {
           icon.textContent = '🔊';
           label.textContent = 'BGM ON';
-          btn.classList.add('text-cyan-300', 'border-cyan-400/45');
-          btn.classList.remove('text-slate-400', 'border-white/15');
           if (inLobby) startLobbyMusic();
           UI.toast('🎵 Lobby Music On');
         } else {
           icon.textContent = '🔇';
           label.textContent = 'BGM OFF';
-          btn.classList.remove('text-cyan-300', 'border-cyan-400/45');
-          btn.classList.add('text-slate-400', 'border-white/15');
           stopLobbyMusic();
           UI.toast('🔇 Lobby Music Off');
         }
@@ -1063,7 +1377,7 @@
 
     /**
      * ========================================================================
-     * MODULE 2: PARTICLE VFX ENGINE (CELEBRATION CONFETTI vs SAD RAIN DROPS)
+     * MODULE 2: PARTICLE VFX ENGINE (THEME CELEBRATION CONFETTI vs SAD RAIN)
      * ========================================================================
      */
     const ParticleFX = (() => {
@@ -1080,11 +1394,9 @@
       window.addEventListener('resize', resize);
       resize();
 
-      function launchConfetti(winnerSymbol) {
+      function launchConfetti() {
         mode = 'confetti';
-        const palette = winnerSymbol === 'X'
-          ? ['#00f3ff', '#38bdf8', '#ffffff', '#818cf8']
-          : ['#ff1e8a', '#f472b6', '#ffffff', '#c084fc'];
+        const palette = ThemeManager.getCurrentPalette();
 
         particles = [];
         const origins = [
@@ -1124,7 +1436,7 @@
             vx: -0.6,
             vy: 6 + Math.random() * 6,
             len: 12 + Math.random() * 14,
-            color: Math.random() > 0.35 ? '#64748b' : '#f43f5e',
+            color: Math.random() > 0.35 ? '#94a3b8' : '#f43f5e',
             alpha: 0.75
           });
         }
@@ -1236,7 +1548,7 @@
           const btn = document.getElementById(`tab-${t}`);
           const panel = document.getElementById(`panel-${t}`);
           if (t === tabName) {
-            btn.className = 'py-2 sm:py-2.5 rounded-xl transition-all bg-cyan-500/25 text-cyan-200 border border-cyan-400/55';
+            btn.className = 'py-2 sm:py-2.5 rounded-xl transition-all bg-white/20 text-white border border-white/40';
             panel.classList.remove('hidden');
           } else {
             btn.className = 'py-2 sm:py-2.5 rounded-xl transition-all text-slate-300 hover:text-white border border-transparent';
@@ -1315,8 +1627,8 @@
 
         const bubble = document.createElement('div');
         bubble.className = isSelf
-          ? 'max-w-[82%] px-3 py-1.5 rounded-2xl rounded-br-sm bg-cyan-500/30 border border-cyan-400/50 text-cyan-50 break-words'
-          : 'max-w-[82%] px-3 py-1.5 rounded-2xl rounded-bl-sm bg-pink-500/30 border border-pink-400/50 text-pink-50 break-words';
+          ? 'max-w-[82%] px-3 py-1.5 rounded-2xl rounded-br-sm bg-white/20 border border-white/40 text-white break-words'
+          : 'max-w-[82%] px-3 py-1.5 rounded-2xl rounded-bl-sm bg-black/55 border border-white/25 text-white break-words';
 
         const meta = document.createElement('span');
         meta.className = 'text-[9px] text-slate-300 mb-0.5 px-1';
@@ -1369,29 +1681,32 @@
 
     /**
      * ========================================================================
-     * MODULE 5: BULLETPROOF ONLINE MULTIPLAYER (MQTT OVER SECURE WEBSOCKETS)
-     * - Works across VPNs, Mobile Data, Wi-Fi & restrictive firewalls (port 443/8084/8884).
-     * - Automatic broker failover (EMQX -> HiveMQ) + Two-Way Handshake + Instant Play Now.
+     * MODULE 5: GLOBAL DUAL-RELAY MQTT ENGINE WITH RETAINED PRESENCE STATE
+     * - Connects simultaneously to EMQX & HiveMQ over standard port 443/8084/8884.
+     * - Uses MQTT Retained Messages on /host and /guest topics so neither side
+     *   can ever miss the other even across VPNs, mobile data, or timing delays.
      * ========================================================================
      */
     const OnlineManager = (() => {
-      const BROKERS = [
+      const BROKER_URLS = [
         'wss://broker.emqx.io:8084/mqtt',
         'wss://broker.hivemq.com:8884/mqtt'
       ];
-      const TOPIC_PREFIX = 'ttt3d-neon-live/v1/';
+      const TOPIC_ROOT = 'ttt3d/global/v5/';
 
-      let client = null;
-      let brokerIdx = 0;
+      let clients = [];
+      let connectedRelays = 0;
       let connectedToPeer = false;
       let matchEntered = false;
-      let myId = 'u_' + Math.random().toString(36).slice(2, 10);
+      let seenMsgIds = new Set();
+
+      let myId = 'p_' + Math.random().toString(36).slice(2, 10);
       let mySymbol = null;
+      let isHostRole = false;
       let roomCode = '';
       let myName = 'Player 1';
       let opponentName = 'Friend';
-      let handshakeTimer = null;
-      let brokerFallbackTimer = null;
+      let heartbeatTimer = null;
       let copyBtnTimer = null;
       let copyCodeTimer = null;
 
@@ -1402,8 +1717,8 @@
         return code;
       }
 
-      function getTopic() {
-        return `${TOPIC_PREFIX}${roomCode}`;
+      function getBaseTopic() {
+        return `${TOPIC_ROOT}${roomCode}`;
       }
 
       function getInviteUrl() {
@@ -1412,25 +1727,33 @@
         return url.toString();
       }
 
-      function updateWaitingStatus(headline, substatus, showInstantPlay = false) {
+      function updateWaitingStatus(headline, substatus, relayOnline, showInstantPlay = false) {
         const hEl = document.getElementById('waiting-headline');
         const sEl = document.getElementById('waiting-substatus');
+        const dotEl = document.getElementById('relay-dot');
         const playBtn = document.getElementById('btn-instant-start');
+
         if (hEl && headline) hEl.textContent = headline;
         if (sEl && substatus) sEl.textContent = substatus;
+        if (dotEl) {
+          dotEl.className = relayOnline
+            ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]'
+            : 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        }
         if (playBtn) {
           if (showInstantPlay) playBtn.classList.remove('hidden');
           else playBtn.classList.add('hidden');
         }
       }
 
-      function openWaitingModal(isHostMode) {
+      function openWaitingModal(hostMode) {
         updateWaitingStatus(
-          isHostMode ? 'WAITING FOR FRIEND...' : 'CONNECTING TO FRIEND...',
-          'Connecting to relay...',
+          hostMode ? 'WAITING FOR FRIEND...' : 'CONNECTING TO FRIEND...',
+          'Connecting Global Relay...',
+          false,
           false
         );
-        document.getElementById('waiting-host-controls').style.display = isHostMode ? 'block' : 'none';
+        document.getElementById('waiting-host-controls').style.display = hostMode ? 'block' : 'none';
         document.getElementById('waiting-room-code').textContent = roomCode;
         resetCopyButtons();
         const modal = document.getElementById('waiting-modal');
@@ -1450,130 +1773,131 @@
         closeWaitingModal();
       }
 
-      function connectBroker(isHostRole) {
-        if (client) {
-          try { client.end(true); } catch (_) {}
-          client = null;
-        }
-        clearTimeout(brokerFallbackTimer);
-
-        const brokerUrl = BROKERS[brokerIdx % BROKERS.length];
-        updateWaitingStatus(null, 'Connecting to relay...', false);
-
-        client = mqtt.connect(brokerUrl, {
-          clientId: `${myId}_${Date.now()}`,
-          clean: true,
-          connectTimeout: 5000,
-          reconnectPeriod: 2000,
-          will: {
-            topic: getTopic(),
-            payload: JSON.stringify({ type: 'LEAVE', senderId: myId }),
-            qos: 1,
-            retain: false
-          }
+      function publishAll(subTopic, payload, retain = false) {
+        const topic = `${getBaseTopic()}/${subTopic}`;
+        const packet = JSON.stringify({
+          ...payload,
+          senderId: myId,
+          msgId: `${myId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
         });
-
-        // Automatic fallback to secondary broker if primary takes > 5.5s
-        brokerFallbackTimer = setTimeout(() => {
-          if (!client || !client.connected) {
-            brokerIdx++;
-            connectBroker(isHostRole);
+        clients.forEach((c) => {
+          if (c && c.connected) {
+            try { c.publish(topic, packet, { qos: 1, retain }); } catch (_) {}
           }
-        }, 5500);
-
-        client.on('connect', () => {
-          clearTimeout(brokerFallbackTimer);
-          const topic = getTopic();
-
-          client.subscribe(topic, { qos: 1 }, (err) => {
-            if (err) return;
-
-            if (isHostRole) {
-              updateWaitingStatus('WAITING FOR FRIEND...', 'Room ready! Share code or link below', false);
-              // Periodic host beacon so late/reconnecting guests immediately detect host
-              publish({ type: 'HOST_READY', name: myName });
-              handshakeTimer = setInterval(() => {
-                if (!connectedToPeer) {
-                  publish({ type: 'HOST_READY', name: myName });
-                }
-              }, 1400);
-            } else {
-              updateWaitingStatus('CONNECTING TO FRIEND...', `Joining room ${roomCode}...`, false);
-              // Broadcast JOIN_REQ repeatedly until host responds with START_MATCH
-              publish({ type: 'JOIN_REQ', name: myName });
-              handshakeTimer = setInterval(() => {
-                if (!connectedToPeer) {
-                  publish({ type: 'JOIN_REQ', name: myName });
-                }
-              }, 800);
-            }
-          });
-        });
-
-        client.on('message', (_topic, rawPayload) => {
-          let msg;
-          try {
-            msg = JSON.parse(rawPayload.toString());
-          } catch (_) {
-            return;
-          }
-          if (!msg || msg.senderId === myId) return;
-
-          if (isHostRole && (msg.type === 'JOIN_REQ' || msg.type === 'GUEST_ACK')) {
-            opponentName = msg.name || 'Friend';
-            connectedToPeer = true;
-            clearInterval(handshakeTimer);
-            handshakeTimer = null;
-
-            // Send START_MATCH multiple times to guarantee guest receives it
-            publish({ type: 'START_MATCH', name: myName });
-            setTimeout(() => publish({ type: 'START_MATCH', name: myName }), 350);
-
-            updateWaitingStatus('FRIEND JOINED!', `${opponentName} connected! Starting match...`, true);
-            setTimeout(() => forceEnterMatch(), 450);
-          } else if (!isHostRole && (msg.type === 'HOST_READY' || msg.type === 'START_MATCH')) {
-            opponentName = msg.name || 'Friend';
-            connectedToPeer = true;
-            clearInterval(handshakeTimer);
-            handshakeTimer = null;
-
-            // Acknowledge back to host
-            publish({ type: 'GUEST_ACK', name: myName });
-            setTimeout(() => publish({ type: 'GUEST_ACK', name: myName }), 300);
-
-            updateWaitingStatus('CONNECTED!', `Joined ${opponentName}'s room! Starting...`, true);
-            setTimeout(() => forceEnterMatch(), 450);
-          } else if (msg.type === 'MOVE') {
-            Game.applyRemoteMove(msg.index, msg.symbol);
-          } else if (msg.type === 'CHAT') {
-            ChatManager.appendMessage(msg.sender || opponentName, msg.text, false);
-          } else if (msg.type === 'NEW_ROUND') {
-            Game.startNewRound(true);
-          } else if (msg.type === 'RESET_SCORES') {
-            Game.resetScores(true);
-          } else if (msg.type === 'LEAVE') {
-            connectedToPeer = false;
-            ChatManager.setVisibleInHud(false);
-            UI.toast('⚠️ Friend disconnected');
-          }
-        });
-
-        client.on('error', () => {
-          // Handled cleanly by fallback timer / reconnectPeriod
         });
       }
 
-      function publish(payload) {
-        if (client && client.connected && roomCode) {
-          client.publish(getTopic(), JSON.stringify({ ...payload, senderId: myId }), { qos: 1 });
-        }
+      function connectDualRelays(hostMode) {
+        isHostRole = hostMode;
+        connectedRelays = 0;
+        const base = getBaseTopic();
+        const myPresenceTopic = hostMode ? 'host' : 'guest';
+
+        BROKER_URLS.forEach((brokerUrl, index) => {
+          const client = mqtt.connect(brokerUrl, {
+            clientId: `${myId}_r${index}_${Date.now()}`,
+            clean: true,
+            connectTimeout: 6000,
+            reconnectPeriod: 1800,
+            will: {
+              topic: `${base}/events`,
+              payload: JSON.stringify({ type: 'LEAVE', senderId: myId, msgId: `leave_${Date.now()}` }),
+              qos: 1,
+              retain: false
+            }
+          });
+
+          client.on('connect', () => {
+            connectedRelays++;
+            client.subscribe(`${base}/#`, { qos: 1 }, (err) => {
+              if (err) return;
+
+              if (!connectedToPeer) {
+                updateWaitingStatus(
+                  hostMode ? 'WAITING FOR FRIEND...' : 'CONNECTING TO FRIEND...',
+                  hostMode ? 'Global Relay: Online ✓ (Share code/link)' : `Global Relay: Online ✓ (Joining ${roomCode}...)`,
+                  true,
+                  false
+                );
+              }
+
+              // Publish retained presence so the remote peer receives it immediately regardless of join order
+              publishAll(myPresenceTopic, { type: 'PRESENCE', role: myPresenceTopic, name: myName }, true);
+            });
+          });
+
+          client.on('message', (fullTopic, rawPayload) => {
+            let msg;
+            try { msg = JSON.parse(rawPayload.toString()); } catch (_) { return; }
+            if (!msg || msg.senderId === myId) return;
+
+            // Deduplicate messages received across both parallel relays
+            if (msg.msgId) {
+              if (seenMsgIds.has(msg.msgId)) return;
+              seenMsgIds.add(msg.msgId);
+              if (seenMsgIds.size > 250) {
+                const firstKey = seenMsgIds.values().next().value;
+                seenMsgIds.delete(firstKey);
+              }
+            }
+
+            if (fullTopic.endsWith('/host') && !isHostRole && msg.type === 'PRESENCE') {
+              opponentName = msg.name || 'Friend';
+              onPeerPaired();
+            } else if (fullTopic.endsWith('/guest') && isHostRole && msg.type === 'PRESENCE') {
+              opponentName = msg.name || 'Friend';
+              onPeerPaired();
+            } else if (msg.type === 'MOVE') {
+              Game.applyRemoteMove(msg.index, msg.symbol);
+            } else if (msg.type === 'CHAT') {
+              ChatManager.appendMessage(msg.sender || opponentName, msg.text, false);
+            } else if (msg.type === 'NEW_ROUND') {
+              Game.startNewRound(true);
+            } else if (msg.type === 'RESET_SCORES') {
+              Game.resetScores(true);
+            } else if (msg.type === 'LEAVE') {
+              connectedToPeer = false;
+              ChatManager.setVisibleInHud(false);
+              UI.toast('⚠️ Friend disconnected');
+            }
+          });
+
+          clients.push(client);
+        });
+
+        // Heartbeat presence every 1.2s until paired
+        heartbeatTimer = setInterval(() => {
+          if (!connectedToPeer && roomCode) {
+            publishAll(myPresenceTopic, { type: 'PRESENCE', role: myPresenceTopic, name: myName }, true);
+          }
+        }, 1200);
+      }
+
+      function onPeerPaired() {
+        if (connectedToPeer) return;
+        connectedToPeer = true;
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+
+        // Re-confirm presence so peer also receives it immediately
+        const myPresenceTopic = isHostRole ? 'host' : 'guest';
+        publishAll(myPresenceTopic, { type: 'PRESENCE', role: myPresenceTopic, name: myName }, true);
+
+        updateWaitingStatus(
+          isHostRole ? 'FRIEND JOINED!' : 'CONNECTED!',
+          `${opponentName} is ready! Launching match...`,
+          true,
+          true
+        );
+
+        setTimeout(() => forceEnterMatch(), 320);
       }
 
       function forceEnterMatch() {
         if (matchEntered) return;
         matchEntered = true;
-        clearInterval(handshakeTimer);
-        handshakeTimer = null;
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
 
         closeWaitingModal();
         UI.showGameScreen();
@@ -1592,7 +1916,7 @@
         roomCode = generateShortCode();
         mySymbol = 'X';
         openWaitingModal(true);
-        connectBroker(true);
+        connectDualRelays(true);
       }
 
       function joinRoom(rawCode) {
@@ -1607,7 +1931,7 @@
         roomCode = cleanCode;
         mySymbol = 'O';
         openWaitingModal(false);
-        connectBroker(false);
+        connectDualRelays(false);
       }
 
       function joinFromInput() {
@@ -1615,19 +1939,19 @@
       }
 
       function sendMove(index, symbol) {
-        publish({ type: 'MOVE', index, symbol });
+        publishAll('events', { type: 'MOVE', index, symbol }, false);
       }
 
       function sendChat(sender, text) {
-        publish({ type: 'CHAT', sender, text });
+        publishAll('events', { type: 'CHAT', sender, text }, false);
       }
 
       function sendNewRound() {
-        publish({ type: 'NEW_ROUND' });
+        publishAll('events', { type: 'NEW_ROUND' }, false);
       }
 
       function sendResetScores() {
-        publish({ type: 'RESET_SCORES' });
+        publishAll('events', { type: 'RESET_SCORES' }, false);
       }
 
       function copyTextReliable(text) {
@@ -1645,11 +1969,11 @@
         const codeBadge = document.getElementById('copy-code-badge');
         if (linkBtn) {
           linkBtn.textContent = '📋 COPY INVITE LINK';
-          linkBtn.className = 'btn-neon flex-1 py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-display font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(0,243,255,0.45)] transition-all';
+          linkBtn.className = 'btn-neon primary-gradient-btn flex-1 py-3 rounded-xl font-display font-extrabold text-xs tracking-wider transition-all';
         }
         if (codeBadge) {
           codeBadge.textContent = 'COPY';
-          codeBadge.className = 'text-[11px] font-bold px-2 py-1 rounded-lg bg-white/10 text-cyan-300 transition';
+          codeBadge.className = 'text-[11px] font-bold px-2 py-1 rounded-lg bg-white/15 text-white transition';
         }
       }
 
@@ -1698,24 +2022,29 @@
       }
 
       function cleanup() {
-        clearInterval(handshakeTimer);
-        handshakeTimer = null;
-        clearTimeout(brokerFallbackTimer);
-        brokerFallbackTimer = null;
-        if (client) {
-          try {
-            if (client.connected && roomCode) {
-              client.publish(getTopic(), JSON.stringify({ type: 'LEAVE', senderId: myId }));
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+        if (roomCode && clients.length > 0) {
+          const base = getBaseTopic();
+          clients.forEach((c) => {
+            if (c && c.connected) {
+              try {
+                c.publish(`${base}/host`, '', { qos: 1, retain: true });
+                c.publish(`${base}/guest`, '', { qos: 1, retain: true });
+                c.publish(`${base}/events`, JSON.stringify({ type: 'LEAVE', senderId: myId, msgId: `leave_${Date.now()}` }));
+              } catch (_) {}
             }
-            client.end(true);
-          } catch (_) {}
-          client = null;
+          });
         }
+        clients.forEach((c) => { try { c.end(true); } catch (_) {} });
+        clients = [];
+        connectedRelays = 0;
         connectedToPeer = false;
         matchEntered = false;
+        seenMsgIds.clear();
       }
 
-      function isConnected() { return Boolean(client && client.connected && connectedToPeer); }
+      function isConnected() { return Boolean(connectedToPeer && clients.some((c) => c && c.connected)); }
       function getMySymbol() { return mySymbol; }
       function getMyName() { return myName; }
 
@@ -1882,7 +2211,7 @@
           setTimeout(() => showEndModal('defeat', winner), 520);
         } else {
           SoundEngine.playVictory();
-          ParticleFX.launchConfetti(winner);
+          ParticleFX.launchConfetti();
           setTimeout(() => showEndModal('victory', winner), 520);
         }
       }
@@ -2018,8 +2347,9 @@
 
         if (isAiThinking) {
           turnText.textContent = 'AI THINKING...';
-          turnDot.className = 'w-2.5 h-2.5 rounded-full bg-pink-400 animate-ping';
-          banner.className = 'px-5 py-1 sm:py-1.5 rounded-full glass-panel border-2 border-pink-400/80 text-xs sm:text-sm font-display font-extrabold tracking-widest text-pink-200 shadow-[0_0_24px_rgba(255,30,138,0.35)] transition-all flex items-center gap-2 shrink-0';
+          turnDot.style.background = 'var(--secondary)';
+          banner.style.borderColor = 'var(--secondary)';
+          banner.style.boxShadow = '0 0 22px var(--secondary-glow)';
           pillO.classList.add('active-pill-o');
           pillX.classList.remove('active-pill-x');
           return;
@@ -2034,13 +2364,15 @@
         }
 
         if (currentPlayer === 'X') {
-          turnDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping';
-          banner.className = 'px-5 py-1 sm:py-1.5 rounded-full glass-panel border-2 border-cyan-400/80 text-xs sm:text-sm font-display font-extrabold tracking-widest text-cyan-200 shadow-[0_0_24px_rgba(0,243,255,0.35)] transition-all flex items-center gap-2 shrink-0';
+          turnDot.style.background = 'var(--primary)';
+          banner.style.borderColor = 'var(--primary)';
+          banner.style.boxShadow = '0 0 22px var(--primary-glow)';
           pillX.classList.add('active-pill-x');
           pillO.classList.remove('active-pill-o');
         } else {
-          turnDot.className = 'w-2.5 h-2.5 rounded-full bg-pink-400 animate-ping';
-          banner.className = 'px-5 py-1 sm:py-1.5 rounded-full glass-panel border-2 border-pink-400/80 text-xs sm:text-sm font-display font-extrabold tracking-widest text-pink-200 shadow-[0_0_24px_rgba(255,30,138,0.35)] transition-all flex items-center gap-2 shrink-0';
+          turnDot.style.background = 'var(--secondary)';
+          banner.style.borderColor = 'var(--secondary)';
+          banner.style.boxShadow = '0 0 22px var(--secondary-glow)';
           pillO.classList.add('active-pill-o');
           pillX.classList.remove('active-pill-x');
         }
@@ -2080,13 +2412,13 @@
           emoji.className = 'text-5xl mb-2 animate-bounce';
           title.textContent = `${playerNames[winnerSymbol]} WINS!`;
           title.className = winnerSymbol === 'X'
-            ? 'font-display text-2xl sm:text-3xl font-black neon-text-cyan tracking-wider uppercase'
-            : 'font-display text-2xl sm:text-3xl font-black neon-text-magenta tracking-wider uppercase';
+            ? 'font-display text-2xl sm:text-3xl font-black theme-text-primary tracking-wider uppercase'
+            : 'font-display text-2xl sm:text-3xl font-black theme-text-secondary tracking-wider uppercase';
           sub.textContent = streak.count > 1 ? `🔥 ${streak.count} Win Streak!` : 'Victory achieved!';
-          card.style.borderColor = winnerSymbol === 'X' ? 'rgba(0, 243, 255, 0.7)' : 'rgba(255, 30, 138, 0.7)';
+          card.style.borderColor = winnerSymbol === 'X' ? 'var(--primary)' : 'var(--secondary)';
           card.style.boxShadow = winnerSymbol === 'X'
-            ? '0 0 55px rgba(0, 243, 255, 0.4)'
-            : '0 0 55px rgba(255, 30, 138, 0.4)';
+            ? '0 0 55px var(--primary-glow)'
+            : '0 0 55px var(--secondary-glow)';
         }
 
         modal.classList.remove('hidden');
@@ -2143,7 +2475,7 @@
         ['easy', 'medium', 'hard'].forEach((lvl) => {
           const btn = document.getElementById(`diff-${lvl}`);
           btn.className = lvl === level
-            ? 'py-2 rounded-xl bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 transition'
+            ? 'py-2 rounded-xl bg-white/25 text-white border border-white/50 transition'
             : 'py-2 rounded-xl bg-white/10 text-slate-200 border border-white/15 hover:bg-white/15 transition';
         });
       }
@@ -2205,6 +2537,7 @@
       }
 
       function init() {
+        ThemeManager.init();
         initBoardDOM();
         UI.init3DTilt();
 
