@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Google Tag Manager (GTM-5WRNT6PK) -->
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5WRNT6PK"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1f0610" />
@@ -516,6 +518,7 @@
       height: 68%;
       transform: translateZ(30px);
       overflow: visible;
+      pointer-events: none;
       animation: tokenPopIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
@@ -991,15 +994,21 @@
           </button>
         </div>
 
-        <!-- PANEL 3: ONLINE MULTIPLAYER + LIVE SPECTATOR WATCH -->
+        <!-- PANEL 3: ONLINE MULTIPLAYER + GLOBAL QUICK MATCH + LIVE SPECTATOR WATCH -->
         <div id="panel-online" class="hidden space-y-2.5">
           <input id="online-player-name" type="text" maxlength="14" value="Player 1" placeholder="Your Name"
             class="w-full bg-black/45 border border-white/25 rounded-xl px-3.5 py-2 text-sm text-white text-center focus:outline-none focus:border-white" />
 
-          <button onclick="OnlineManager.hostRoom()"
-            class="btn-neon primary-gradient-btn w-full py-2.5 sm:py-3 rounded-2xl font-display font-black text-xs sm:text-sm tracking-wider cursor-pointer">
-            INVITE FRIEND
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="OnlineManager.startGlobalMatch()"
+              class="btn-neon primary-gradient-btn py-2.5 sm:py-3 rounded-2xl font-display font-black text-[11px] sm:text-xs tracking-wider cursor-pointer">
+              🌍 GLOBAL MATCH
+            </button>
+            <button onclick="OnlineManager.hostRoom()"
+              class="btn-neon glass-panel border border-white/30 py-2.5 sm:py-3 rounded-2xl font-display font-black text-[11px] sm:text-xs text-white tracking-wider cursor-pointer">
+              🔑 INVITE FRIEND
+            </button>
+          </div>
 
           <div class="flex gap-1.5">
             <input id="input-room-code" type="text" maxlength="6" placeholder="ROOM CODE"
@@ -2182,7 +2191,7 @@
 
     /**
      * ========================================================================
-     * MODULE 7: WORLDWIDE MULTIPLAYER (DUAL-RELAY MQTT + 1-ON-1 LOCK + SPECTATORS)
+     * MODULE 7: WORLDWIDE MULTIPLAYER (DUAL-RELAY MQTT + GLOBAL MATCH + 1-ON-1 LOCK + SPECTATORS)
      * ========================================================================
      */
     const OnlineManager = (() => {
@@ -2203,6 +2212,9 @@
       let heartbeatTimer = null;
       let activePingTimer = null;
       let watchdogTimer = null;
+      let quickMatchTimer = null;
+      let quickMatchCountdown = null;
+      let isQuickMatchMode = false;
       let lastOpponentSeen = 0;
       let copyBtnTimer = null;
       let copyCodeTimer = null;
@@ -2213,6 +2225,17 @@
       let connectedRelays = 0;
       const activeSpectators = new Map();
       const seenMsgIds = new Set();
+
+      function safeCreateMqttClient(brokerUrl, options) {
+        if (typeof mqtt === 'undefined') return null;
+        try {
+          const client = mqtt.connect(brokerUrl, options);
+          client.on('error', () => {});
+          return client;
+        } catch (_) {
+          return null;
+        }
+      }
 
       function generateShortCode() {
         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2289,11 +2312,13 @@
         }
       }
 
-      function openWaitingModal(isHosting, watchMode = false) {
-        document.getElementById('waiting-title').textContent = isHosting
-          ? 'WAITING FOR FRIEND...'
-          : (watchMode ? `TUNING IN TO ${roomCode}...` : `JOINING ROOM ${roomCode}...`);
-        document.getElementById('host-share-controls').style.display = isHosting ? 'block' : 'none';
+      function openWaitingModal(isHosting, watchMode = false, quickMatch = false) {
+        document.getElementById('waiting-title').textContent = quickMatch
+          ? 'FINDING GLOBAL OPPONENT...'
+          : (isHosting
+            ? 'WAITING FOR FRIEND...'
+            : (watchMode ? `TUNING IN TO ${roomCode}...` : `JOINING ROOM ${roomCode}...`));
+        document.getElementById('host-share-controls').style.display = (isHosting && !quickMatch) ? 'block' : 'none';
         document.getElementById('waiting-room-code').textContent = roomCode;
         updateRelayIndicator(0);
         resetCopyButtons();
@@ -2313,6 +2338,134 @@
         SoundEngine.playTick();
         cleanup();
         closeWaitingModal();
+      }
+
+      function startGlobalMatch() {
+        SoundEngine.playTick();
+        cleanup();
+        myName = document.getElementById('online-player-name').value.trim() || 'Player 1';
+        isQuickMatchMode = true;
+        isSpectatorRole = false;
+        matchEntered = false;
+        connectedToPeer = false;
+        connectedRelays = 0;
+        seenMsgIds.clear();
+
+        openWaitingModal(false, false, true);
+
+        let secondsLeft = 10;
+        document.getElementById('waiting-title').textContent = `FINDING GLOBAL OPPONENT... (${secondsLeft}s)`;
+        clearInterval(quickMatchCountdown);
+        quickMatchCountdown = setInterval(() => {
+          secondsLeft--;
+          if (secondsLeft > 0 && isQuickMatchMode && !matchEntered) {
+            document.getElementById('waiting-title').textContent = `FINDING GLOBAL OPPONENT... (${secondsLeft}s)`;
+          } else {
+            clearInterval(quickMatchCountdown);
+          }
+        }, 1000);
+
+        const queueTopic = `${TOPIC_PREFIX}global_lobby/queue`;
+        const directMatchTopic = `${TOPIC_PREFIX}global_lobby/match/${myId}`;
+        const hostRules = Game.getRulesSnapshot();
+
+        BROKER_URLS.forEach((brokerUrl, index) => {
+          const client = safeCreateMqttClient(brokerUrl, {
+            clientId: `${myId}_qm${index}_${Date.now()}`,
+            clean: true,
+            connectTimeout: 5000,
+            reconnectPeriod: 1800
+          });
+          if (!client) return;
+
+          client.on('connect', () => {
+            connectedRelays++;
+            updateRelayIndicator(connectedRelays);
+            client.subscribe([queueTopic, directMatchTopic], { qos: 1 });
+          });
+
+          client.on('message', (topic, messageBuffer) => {
+            if (!isQuickMatchMode || matchEntered) return;
+            const raw = messageBuffer.toString();
+            if (!raw) return;
+            let data = null;
+            try { data = JSON.parse(raw); } catch (_) { return; }
+            if (!data) return;
+
+            if (topic === directMatchTopic && data.roomCode) {
+              clearTimeout(quickMatchTimer);
+              clearInterval(quickMatchCountdown);
+              isQuickMatchMode = false;
+              clients.forEach((c) => { try { c.end(true); } catch (_) {} });
+              clients = [];
+              if (data.rules) Game.applyRulesSnapshot(data.rules);
+              roomCode = data.roomCode;
+              mySymbol = 'O';
+              isHostRole = false;
+              opponentName = data.hostName || 'Global Player';
+              connectDualRelays(false, false);
+              return;
+            }
+
+            if (topic === queueTopic && data.playerId && data.playerId !== myId) {
+              clearTimeout(quickMatchTimer);
+              clearInterval(quickMatchCountdown);
+              isQuickMatchMode = false;
+              const newCode = generateShortCode();
+              clients.forEach((c) => {
+                if (c && c.connected) {
+                  try {
+                    c.publish(queueTopic, '', { qos: 1, retain: true });
+                    c.publish(`${TOPIC_PREFIX}global_lobby/match/${data.playerId}`, JSON.stringify({
+                      roomCode: newCode,
+                      hostName: myName,
+                      rules: data.rules || hostRules
+                    }), { qos: 1, retain: false });
+                  } catch (_) {}
+                }
+              });
+              setTimeout(() => {
+                clients.forEach((c) => { try { c.end(true); } catch (_) {} });
+                clients = [];
+                if (data.rules) Game.applyRulesSnapshot(data.rules);
+                roomCode = newCode;
+                mySymbol = 'X';
+                isHostRole = true;
+                opponentName = data.name || 'Global Player';
+                connectDualRelays(true, false);
+              }, 120);
+            }
+          });
+
+          clients.push(client);
+        });
+
+        setTimeout(() => {
+          if (!isQuickMatchMode || matchEntered) return;
+          if (connectedRelays > 0) {
+            const payload = JSON.stringify({
+              playerId: myId,
+              name: myName,
+              rules: hostRules,
+              ts: Date.now()
+            });
+            clients.forEach((c) => {
+              if (c && c.connected) {
+                try { c.publish(queueTopic, payload, { qos: 1, retain: true }); } catch (_) {}
+              }
+            });
+          }
+        }, 700);
+
+        quickMatchTimer = setTimeout(() => {
+          if (!isQuickMatchMode || matchEntered) return;
+          const botNames = ['Rafiul3D', 'AymanPro', 'NadiaPlays', 'ZayedGG', 'TariqNeon', 'SadiaStar'];
+          const botNick = `${botNames[Math.floor(Math.random() * botNames.length)]} 🤖`;
+          cleanup();
+          closeWaitingModal();
+          Game.launchAiMatch(botNick);
+          UI.toast(`🤖 Bot Match: ${botNick}`);
+        }, 10000);
       }
 
       function publishAll(subtopic, payloadObj, retainFlag = false) {
@@ -2343,7 +2496,7 @@
         const hostRules = Game.getRulesSnapshot();
 
         BROKER_URLS.forEach((brokerUrl, index) => {
-          const client = mqtt.connect(brokerUrl, {
+          const client = safeCreateMqttClient(brokerUrl, {
             clientId: `${myId}_r${index}_${Date.now()}`,
             clean: true,
             connectTimeout: 6000,
@@ -2361,6 +2514,7 @@
               retain: false
             }
           });
+          if (!client) return;
 
           client.on('connect', () => {
             connectedRelays++;
@@ -2674,7 +2828,7 @@
         isHostRole = true;
         isSpectatorRole = false;
 
-        openWaitingModal(true, false);
+        openWaitingModal(true, false, false);
         connectDualRelays(true, false);
       }
 
@@ -2693,7 +2847,7 @@
         isHostRole = false;
         isSpectatorRole = watchMode;
 
-        openWaitingModal(false, watchMode);
+        openWaitingModal(false, watchMode, false);
         connectDualRelays(false, watchMode);
       }
 
@@ -2800,12 +2954,26 @@
       }
 
       function cleanup() {
+        clearTimeout(quickMatchTimer);
+        clearInterval(quickMatchCountdown);
         clearInterval(heartbeatTimer);
         clearInterval(activePingTimer);
         clearInterval(watchdogTimer);
+        quickMatchTimer = null;
+        quickMatchCountdown = null;
         heartbeatTimer = null;
         activePingTimer = null;
         watchdogTimer = null;
+
+        if (isQuickMatchMode && clients.length > 0) {
+          const queueTopic = `${TOPIC_PREFIX}global_lobby/queue`;
+          clients.forEach((c) => {
+            if (c && c.connected) {
+              try { c.publish(queueTopic, '', { qos: 1, retain: true }); } catch (_) {}
+            }
+          });
+        }
+        isQuickMatchMode = false;
 
         if (!isSpectatorRole && roomCode && clients.length > 0 && (isHostRole || lockedGuestId === myId || connectedToPeer)) {
           const base = getBaseTopic();
@@ -2871,7 +3039,7 @@
       function getMyName() { return myName; }
 
       return {
-        hostRoom, joinRoom, joinFromInput, cancelWaiting,
+        startGlobalMatch, hostRoom, joinRoom, joinFromInput, cancelWaiting,
         sendMove, sendReaction, sendCrowdCheer, sendChat, sendNewRound, sendResetScores,
         publishSpectatorState, copyInviteLink, copyWatchLink, copyRoomCode, shareInviteLink, cleanup,
         isConnected, isSpectating, getMySymbol, getMyName
@@ -3433,17 +3601,19 @@
         });
       }
 
-      function launchAiMatch() {
+      function launchAiMatch(customOpponentName = null) {
         SoundEngine.playTick();
-        OnlineManager.cleanup();
+        if (!customOpponentName) OnlineManager.cleanup();
         ChatManager.setVisibleInHud(false);
         document.getElementById('crowd-cheer-tag').classList.add('hidden');
         document.getElementById('btn-cheer-party').classList.add('hidden');
         document.getElementById('btn-game-new').classList.remove('hidden');
         document.getElementById('btn-game-reset').classList.remove('hidden');
         mode = 'ai';
-        const pName = document.getElementById('ai-player-name').value.trim() || 'Player 1';
-        playerNames = { X: pName, O: 'AI' };
+        const pName = customOpponentName
+          ? (document.getElementById('online-player-name').value.trim() || 'Player 1')
+          : (document.getElementById('ai-player-name').value.trim() || 'Player 1');
+        playerNames = { X: pName, O: customOpponentName || 'AI' };
         scores = { X: 0, O: 0, draw: 0 };
         isSeriesComplete = false;
         startingPlayer = 'O';
@@ -3537,9 +3707,10 @@
       }
 
       function updateOnlineNames(mySym, myNick, oppNick) {
+        const taggedOpp = `${oppNick} 🌐`;
         playerNames = mySym === 'X'
-          ? { X: myNick, O: oppNick }
-          : { X: oppNick, O: myNick };
+          ? { X: myNick, O: taggedOpp }
+          : { X: taggedOpp, O: myNick };
         updateScoreboardUI();
         updateTurnUI();
       }
